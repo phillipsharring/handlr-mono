@@ -93,8 +93,8 @@ final class CreateChecklistInput implements HandlerInput
 `ValidatesRules` also gives you `has(string $field)` — useful for **partial updates**
 where you only validate and apply the fields that were actually sent.
 
-A pipe usually builds this via `ValidatedInputFactory` (which merges route params +
-JSON body + server-set fields and returns `[$input, $errors]`); if `$errors` is
+A pipe usually builds this via `ValidatedInputFactory` (which merges JSON body + route
+params + server-set fields, later ones winning, and returns `[$input, $errors]`); if `$errors` is
 non-empty it returns a `422` with `Presenter::validationError($message, $errors)`.
 See [Core Concepts](./concepts#handlerinput) and [API Responses](./api-responses).
 

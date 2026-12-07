@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- **Route params now win over the request body** in `ValidatedInputFactory::makeValidatedInput()`.
+  Precedence is body, then route params, then `$additionalData` (highest). Before, a body
+  field could replace a route param of the same name, so `PATCH /things/{mine}` with
+  `{"id": "{yours}"}` could act on a record the route's policy never authorized. Apps that
+  pinned the route id through `$additionalData` keep working unchanged.
+
 ## 0.19.0
 
 Lockstep bump. No functional changes to `phillipsharring/handlr-backend` this release.

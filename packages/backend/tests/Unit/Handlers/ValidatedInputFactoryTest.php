@@ -50,6 +50,24 @@ it('merges route params and body into the input', function () {
     expect($input->seen)->toBe(['id' => 'r1', 'name' => 'bob']);
 });
 
+it('route params win over body (the body cannot swap in another record)', function () {
+    // The policy authorized the id in the URL; a body naming another id must
+    // not change which record the handler acts on.
+    $req = stubRequest($this->createMock(Request::class), ['id' => 'mine'], ['id' => 'yours', 'name' => 'bob']);
+
+    [$input] = makeFactory()->makeValidatedInput($req, SpyInput::class);
+
+    expect($input->seen)->toBe(['id' => 'mine', 'name' => 'bob']);
+});
+
+it('additionalData wins over route params and body', function () {
+    $req = stubRequest($this->createMock(Request::class), ['id' => 'route'], ['id' => 'body']);
+
+    [$input] = makeFactory()->makeValidatedInput($req, SpyInput::class, null, ['id' => 'server']);
+
+    expect($input->seen['id'])->toBe('server');
+});
+
 it('additionalData wins over body (server-set values cannot be overridden)', function () {
     $req = stubRequest($this->createMock(Request::class), [], ['user_id' => 'attacker', 'name' => 'bob']);
 

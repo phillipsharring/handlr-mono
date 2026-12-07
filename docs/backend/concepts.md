@@ -65,6 +65,11 @@ parsed JSON body + server extras like a `user_id`, runs the [Validator](./valida
 and hands back `[$input, $errors]`). If `$errors` is non-empty the pipe returns a
 `422` and the handler never runs; otherwise it calls `$handler->handle($input)`.
 
+When the same field arrives more than once, server extras win, then route params,
+then the body. Route params beat the body because a route policy authorizes the id
+in the URL: `PATCH /checklists/{id}` with a different `id` in the body still acts on
+the checklist in the URL.
+
 ## HandlerResult
 
 A **HandlerResult** is the structured outcome of a handler — never static, always an

@@ -15,11 +15,15 @@ class ValidatedInputFactory
         ?string $validationMethod = null,
         array $additionalData = []
     ): array {
-        // Merge route params, body, and additional data (additionalData wins —
-        // used for server-set values like user_id from auth context)
+        // Precedence, lowest to highest: body, route params, additional data.
+        // Route params beat the body because route policies authorize the id
+        // in the URL; if the body could override it, a handler would act on a
+        // record nobody authorized (PATCH /things/{mine} with {"id": "{yours}"}).
+        // additionalData wins over both: server-set values like user_id from
+        // the auth context. `+` keeps the route param on a clash and puts the
+        // route params first, then the body's other fields.
         $data = array_merge(
-            $request->getRouteParams(),
-            $request->getParsedBody(),
+            $request->getRouteParams() + $request->getParsedBody(),
             $additionalData
         );
 
