@@ -4,12 +4,21 @@ Handlr apps are usually **multi-tenant in the shared-table sense**: one database
 many users, each row owned via a `user_id` column. The wall between one user's
 data and another's is a code-level check. If that check is something each handler
 must *remember* to run, it eventually gets forgotten — and a forgotten ownership
-check is an IDOR bug.
+check is an IDOR bug. IDOR (*insecure direct object reference*) is the bug where
+changing the id in a URL, `/checklists/41` to `/checklists/42`, gets you somebody
+else's checklist, because the code loaded the row by its id and never asked whether
+it was yours.
 
-This layer makes the check **structural** instead of opt-in. The route declares
+This layer moves the check out of the handler and onto the route. The route declares
 what it operates on and who may do it; the framework resolves the record,
-authorizes it, and hands it to the handler already-loaded and already-checked. The
+authorizes it, and hands it to the handler already loaded and already checked. The
 handler literally cannot act on an object it didn't receive.
+
+> [!WARNING] Only on routes that declare it
+> The protection exists on a route only when that route uses `resolves()` and
+> `policy()`. A handler that reads the `{id}` route param and calls `findById()`
+> itself still works, and that route has no ownership check at all. Any route with a
+> record id in it should declare both.
 
 It has three parts, matching three request-time questions:
 

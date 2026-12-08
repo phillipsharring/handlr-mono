@@ -31,24 +31,87 @@ views for a straight-HTMX app.
 
 ## Add to an existing project
 
-Backend only:
+Each half installs on its own. The usual first step for each:
+
+### Backend: a JSON endpoint
 
 ```bash
 composer require phillipsharring/handlr-backend
 ```
 
-Frontend runtime only:
+The Kernel expects a `bootstrap.php` and an `app/routes.php` in your app root; copy
+both from [handlr-app](https://github.com/phillipsharring/handlr-app) and trim to taste.
+Then one route and one pipe:
+
+```php
+// app/routes.php
+use App\PingPipe;
+
+$router->get('/api/ping', [PingPipe::class]);
+```
+
+```php
+// app/PingPipe.php
+namespace App;
+
+use Handlr\Core\Request;
+use Handlr\Core\Response;
+use Handlr\Pipes\Pipe;
+
+final class PingPipe implements Pipe
+{
+    public function handle(Request $request, Response $response, array $args, callable $next): Response
+    {
+        return $response->withJson(['pong' => true]);
+    }
+}
+```
+
+The front controller is the skeleton's
+[`public/index.php`](https://github.com/phillipsharring/handlr-app/blob/main/backend/public/index.php):
+build a `Router` and `Kernel`, dispatch `Request::fromGlobals()`, send the response.
+
+### Frontend: HTMX in an existing Vite app
 
 ```bash
 npm install @phillipsharring/handlr-frontend
 npm install htmx.org handlebars sortablejs   # peer deps
 ```
 
-Build tooling only (for a static site — no runtime):
+```js
+// src/main.js
+import '@phillipsharring/handlr-frontend/init';
+```
+
+```html
+<body hx-ext="json-enc, client-side-templates" hx-boost="true" hx-select="#app">
+  <main id="app">…</main>
+</body>
+```
+
+That wires CSRF, boosted navigation, auth state and the declarative layer. See
+[Runtime](/frontend/runtime).
+
+### Build tooling: a static site (no runtime)
 
 ```bash
 npm install -D @phillipsharring/handlr-build
 ```
+
+```js
+// vite.config.js
+import { handlrBuild } from '@phillipsharring/handlr-build/vite';
+import siteConfig from './site.config.js';
+
+export default defineConfig({ plugins: [handlrBuild({ siteConfig })] });
+```
+
+```json
+{ "scripts": { "dev": "vite", "build": "vite build && handlr-build-pages" } }
+```
+
+Pages go in `content/pages/`. The full config (root, manifest, outDir) is in
+[Build](/frontend/build).
 
 ## Environment
 

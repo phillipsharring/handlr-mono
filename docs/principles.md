@@ -1,251 +1,899 @@
 # Principles
 
-The *why* behind Handlr. These are the values the framework is built on — the
-reasons things are shaped the way they are. When a design question comes up, these
+The *why* behind Handlr: the reasons things are shaped the way they are. When a design question comes up, these
 are how it gets answered. They're also a fair way to decide whether Handlr is for
 you: if you nod along, you'll be at home; if you don't, that's useful to know early.
 
-Where a principle gets dense, there's an **In plain terms** note underneath it.
+Every principle comes with code. Where there's a tempting wrong way, you'll see it
+first (**Not this**), then the Handlr way (**This**). Where a principle gets dense,
+there's an **In plain terms** note underneath it.
+
+A few words mean one thing each on this page:
+
+- **record:** one row of your data, loaded into an object (`ChecklistRecord`).
+- **user:** whoever is making the request.
+- **policy:** the class that answers "may this user take this action on this record?"
+- **invariant:** a class that checks one **rule**, like "a checklist holds 100 items."
+- **pipe** and **handler:** see [Core Concepts](/backend/concepts). A pipe deals with
+  HTTP; a handler does the work.
 
 ## The backend: explicit, not magic
 
-**Explicit over magic.** Constructor injection everywhere, no static global state, no
-facades, nothing resolving out of a hidden global. Every abstraction is a small
-interface you can read top to bottom: to know what a route does, follow its pipe
-list; to know what a pipe needs, read its constructor. It is deliberately not a big
-MVC framework — no facades, no global helper soup, no folder of conventions you have
-to memorize before the first route works.
+**Explicit over magic.** A class gets what it needs through its constructor
+(*constructor injection*), never by reaching for a global. No facades (a class name
+like `Auth::` that quietly looks up a shared object), no global helper functions, and no
+folder of naming conventions you have to memorize before the first route works. To know
+what a route does, read its pipe list; to know what a pipe needs, read its constructor.
+
+**Not this:** where did `Auth` and `cache()` come from, and what do they need?
+
+```php
+public function handle(Request $req, Response $res, array $args, callable $next): Response
+{
+    $user = Auth::user();                // a facade: a global in disguise
+    $lists = cache()->remember('lists', fn () => Checklist::all());
+    // ...
+}
+```
+
+**This:** the constructor tells you everything the pipe uses.
+
+```php
+public function __construct(
+    private AuthContext $auth,
+    private ChecklistsTable $checklists,
+    private Presenter $presenter,
+) {}
+```
 
 > **In plain terms:** if you want to know how a request is handled, you can read it.
 > Follow the route to its list of pipes; open a pipe and its constructor lists
 > everything it depends on. Nothing is wired up by an invisible convention.
 
-**Boring over clever.** Code here should be boring: obvious on first read, dull to review,
-forgettable in the best way. If a plain five-line version and a clever one-liner do the
-same thing, write the five lines — the reader's time is worth more than your keystrokes.
-Cleverness is a loan against the next person to open the file (often you, six months on),
-and the interest is steep. When in doubt, choose the version a tired developer understands
-at a glance. This is the same instinct as "explicit over magic," pointed at your own code.
+**Boring over clever.** Code here should be boring: obvious on first read and dull to
+review. If a plain five-line version and a clever one-liner do the same thing, write the
+five lines. Somebody has to read the clever one later (often you, six months on), and
+they pay for it then. When in doubt, choose the version a tired developer understands at
+a glance. It's the same instinct as "explicit over magic," pointed at your own code.
 
-**Prefer instances; statics are the rare exception.** State and behavior live on
-injected instances, not static classes. You almost never need a static method — there
-are two containers ready to hand you whatever you need (a global one for shared
-services, a per-request scope for request-lifetime things), so `SomeThing::doIt()` is
-the exception rather than the reflex. (The codebase has a couple, on purpose; the point
-is that they're rare and deliberate.) The real payoff is testability: an injected
-dependency is swapped for a fake in one line, where a static call is a hard-wired global
-you have to work around.
+**Not this:**
 
-**One shape in, and it fails loud.** A method takes the shape it takes. If `orderBy`
-wants a list of `[column, direction]` pairs, it wants a *list* — pass a single pair and it
-throws with a clear message rather than quietly wrapping it for you. We don't write "a
-string here, an object there, or an array if you forget" signatures, and we don't guess
-which order you meant your arguments in. One shape, learned once, is more predictable than
-a menu of accepted shapes, and it surfaces a mistake at the call site instead of somewhere
-downstream. This isn't rigidity for its own sake: the framework should be easy, make
-sense, and feel good to use — but "easy" means *legible and predictable*, not *lenient*.
-Default parameters are fine where a sensible default exists, and genuine either/or inputs
-are fine too (a handler that accepts a raw array or a typed input, because both are real
-inputs). What we avoid is leniency that exists only to paper over a caller's slip. And
-with AI increasingly writing the calling code from these docs, exact types are an asset —
-getting the shape right is precisely what an LLM is good at.
+```php
+$done = array_sum(array_map(fn ($i) => (int) ($i->checked_at !== null || $i->skipped), $items)) === count($items);
+```
 
-**The code teaches you how to use it.** Reading Handlr is meant to be the documentation.
-An error names the offending value *and* the expected shape, at the call site, so the
-message teaches the fix instead of just reporting a failure. The good shape for such a
-message is *fact → why → fix*: what happened, why it failed, and the concrete way out —
-wrap the value, use the named form, run the maker. A constructor is a
-dependency list — it tells you everything a pipe needs. A route's pipe list is the
-request's story, read top to bottom. And because a signature accepts one shape, the
-signature itself shows you the one way to call it. The aim is that you learn the framework
-by looking at it, not by memorizing it.
+**This:**
 
-**Locality of behavior.** You should be able to understand a piece of code by looking at
-one place, not by chasing it across five files. A route's behavior is its pipe list; a
-component's behavior is the `data-*` attributes right there in the markup. This is the
-idea the HTMX world calls *locality of behavior*, and Handlr leans on it end to end — the
-backend keeps a request's story in its pipe stack, the frontend keeps interaction next to
-the element it affects. Fewer jumps, less hidden coupling, more that fits in your head.
+```php
+$done = true;
+foreach ($items as $item) {
+    if ($item->checked_at === null && !$item->skipped) {
+        $done = false;
+        break;
+    }
+}
+```
+
+**Prefer objects you're handed; static methods are rare.** You almost never need a
+static method like `SomeThing::doIt()`, because the container will hand you an object
+instead: a shared one from the main container, or a this-request-only one from the
+request's scope (more on scopes below). The codebase has a couple of static methods, on
+purpose; the point is that they're rare and chosen. Mostly this is about testing: an
+object you were handed can be swapped for a fake in one line, and a static call can't be
+swapped at all.
+
+**Not this:** the handler is welded to the real `TaxRates`, so a test can't swap it out.
+
+```php
+$tax = TaxRates::forState($input->state) * $input->subtotal;
+```
+
+**This:** the handler asks for a `TaxRates`, and a test hands it a fake one.
+
+```php
+public function __construct(private TaxRates $taxRates, private HandlerResult $result) {}
+
+// in a test:
+$handler = new PriceOrderHandler(new FakeTaxRates(['NC' => 0.0475]), new HandlerResult());
+```
+
+**One shape in, and it fails loud.** A method takes one shape of input. If `orderBy`
+wants a list of `[column, direction]` pairs, it wants a *list*. Pass a single pair and it
+throws with a clear message, instead of quietly wrapping it for you. We don't write "a
+string here, an object there, or an array if you forget" methods, and we don't guess
+which order you meant your arguments in. One shape is easier to learn and to predict
+than a menu of shapes, and a wrong one fails right on the line you wrote.
+
+**Not this:** one pair, not a list of pairs. It throws.
+
+```php
+$this->checklists->findWhere([], [], ['created_at', 'DESC']);
+```
+
+**This:** a list, even when the list holds one pair.
+
+```php
+$this->checklists->findWhere([], [], [['created_at', 'DESC']]);
+```
+
+The framework should still be easy to use: easy to read, and easy to predict. Quietly
+fixing your slip doesn't make it easier; it makes it harder to tell what happened. Default values are fine where a sensible default exists, and a real
+either/or is fine too: a handler takes a raw array *or* a typed input, because both
+really happen. What we leave out is the extra shape that exists only to cover for a slip. And with AI writing more and more of the code that calls these methods,
+exact types help: getting the shape right is something an AI is good at.
+
+```php
+// A genuine either/or: an HTTP pipe passes a typed input, an event passes an array.
+public function handle(array|HandlerInput $input): ?HandlerResult
+```
+
+If you know Postel's law, "be liberal in what you accept," this may look like the
+opposite, and it is, on purpose. Postel was writing about network protocols, where you
+can't fix the other side's code. A framework is called from *your* code, which you can
+fix. A strict signature and an error that names the fix cost you one edit now; a
+framework that guesses costs you a bug you find later, somewhere else.
+
+**The code teaches you how to use it.** Reading Handlr's code should teach you how to
+use it. An error names the value that was wrong *and* the shape it wanted, so the message
+tells you the fix instead of only saying something failed. A good error message says
+three things: what happened, why it failed, and exactly what to do about it. A constructor is a dependency list: it tells you everything a pipe needs. A
+route's pipe list is the request's story, read top to bottom. And because a signature
+accepts one shape, the signature itself shows you the one way to call it. The aim is
+that you learn the framework by looking at it, not by memorizing it.
+
+Pass `orderBy` a single pair, as above, and the error points at the fix:
+
+```
+Invalid orderBy item at index 0. Expected: [column, direction?].
+```
+
+Item 0 is `'created_at'`, a string where a `[column, direction]` pair should be. Wrap the
+pair in a list: `[['created_at', 'DESC']]`.
+
+**Locality of behavior.** A Handlr app has plenty of files, and they're small on
+purpose (see *One job per piece*, below). What you shouldn't have to do is chase *what
+happens* across them: one place tells you which pieces run and in what order, and each
+piece makes sense on its own when you open it. A route's behavior is its pipe list; a
+component's behavior is the `data-*` attributes right there in the markup. HTMX folks
+call this *locality of behavior*, and Handlr uses it on both sides: the backend keeps a
+request's story in its pipe list, and the frontend keeps a behavior on the element it
+affects. You jump between fewer files to understand one thing.
+
+The route is the one place for a request. Read it top to bottom and you know what runs:
+
+```php
+$router->intoJunction('api.authed')                 // logged in, CSRF checked
+    ->group('/checklists/{id:uuid}')
+        ->resolves(ChecklistRecord::class)          // load the checklist (or 404)
+        ->patch('', [PatchUpdateChecklist::class])  // update it...
+            ->policy(ChecklistAction::Edit)         // ...if the policy says this user may edit it (or 403)
+    ->end();
+```
+
+The markup is the one place for a form:
+
+```html
+<form hx-post="/api/checklists" data-on-success="redirect" data-on-error="toast:Couldn't save.">
+```
 
 **One job per piece.** A pipe does one thing, a handler is one unit of business logic, a
-policy holds one resource's rules, an invariant is one rule. Small single-purpose pieces
-compose into behavior; there are no god-objects to untangle. It's also what makes
-"read it to learn it" work — a piece small enough to hold in your head is a piece you can
-read.
+policy answers every question about one kind of record, an invariant checks one rule.
+Small pieces add up to a feature, and there's no 2,000-line class that does
+everything. It's also what makes "read the code to learn it" work: a piece small enough
+to hold in your head is a piece you can read.
 
-**Pipes and handlers resolve lazily.** A route's pipes and its handler aren't built up
-front — each is constructed only when the chain actually reaches it. That buys two
-things. It's a free performance win: if an upstream pipe short-circuits (an auth, CSRF,
-or policy denial), nothing downstream is ever constructed, so a rejected request does
-almost no work. And *when you gate the route* — put an auth or policy pipe in front —
-the fact that the handler is never built on a denial makes "an unauthorized request
-can't reach the handler" a structural property, not a check every handler has to
-remember. The safety is real, but it follows from you putting the gate there; the
-framework makes that cheap and reliable, not automatic.
+**Not this:** one class that checks the login, validates, checks ownership, saves and
+sends the email.
 
-**Bind to the request scope; resolve by type.** Every request runs inside its own
-throwaway child container — a *scope*. Shared services (the database, the logger) fall
-through to the parent and stay shared; anything a pipe puts into the scope lives only
-for that request and is discarded when it ends. The point is how one pipe hands work to
-another: a pipe binds an object into the scope *by its type*, and a later pipe (or the
-handler) names that type in its constructor and receives that exact object. No "request
-bag" of stringly-keyed attributes to rummage through, and nothing bleeds from one
-request into the next — which matters most under long-running worker processes, where
-there's no fresh PHP process per request to hide behind.
+```php
+final class ChecklistController
+{
+    public function update(int $id) { /* 200 lines */ }
+}
+```
+
+**This:** each job is its own small piece, and the route puts the pieces in order.
+
+```
+Checklists/
+├── ChecklistRecord.php            # the data
+├── ChecklistsTable.php            # load and save it
+├── ChecklistPolicy.php            # may this user view / edit / delete it?
+├── ChecklistUnderItemLimit.php    # one rule: a checklist holds 100 items
+├── UpdateChecklistInput.php       # is the input well formed?
+├── PatchUpdateChecklist.php       # the pipe: HTTP in, JSON out
+└── UpdateChecklistHandler.php     # the work
+```
+
+**Pipes and handlers are built only when they're needed.** A route's pipes and its
+handler aren't created up front. Each one is created only when the request actually
+gets to it. That buys two things. First, speed: if an early pipe stops the request (not
+logged in, bad CSRF token, policy says no), the pipes after it and the handler are never
+even created, so a rejected request costs almost nothing. Second, safety, *if you put a
+gate on the route*: when an auth or policy pipe sits in front of the handler, a denied
+request never reaches the handler, because the handler never gets created. That safety
+comes from where the gate sits; no handler has to remember anything. But you
+have to put the gate there. The framework makes it cheap and reliable; it doesn't do it
+for you.
+
+**Not this:** the login check lives inside the pipe. The pipe, and everything in its
+constructor, gets built for every request, and the check only happens because this one
+pipe remembered it.
+
+```php
+public function handle(Request $req, Response $res, array $args, callable $next): Response
+{
+    if (!$this->auth->isLoggedIn()) {
+        return $res->withJson(['status' => 'error'], Response::HTTP_UNAUTHORIZED);
+    }
+    // ...
+}
+```
+
+**This:** the gate is on the route. A request that isn't logged in stops at
+`RequireAuthPipe`, and `GetProfile` is never built.
+
+```php
+$router->group('/api', [StartSessionPipe::class, SessionAuthPipe::class])
+    ->through([RequireAuthPipe::class])
+        ->get('/profile', [GetProfile::class])
+    ->end()
+->end();
+```
+
+**Bind to the request scope; resolve by type.** Every request gets its own small,
+throwaway container, called a *scope*, that sits in front of the app's main container.
+Ask the scope for a shared service (the database, the logger) and it passes the request
+through to the main container, so everyone shares one. Anything a pipe puts *into* the
+scope belongs to this request only and is thrown away when the request ends. That's how
+one pipe hands something to the next: a pipe puts an object into the scope *by its
+type*, and a later pipe (or the handler) names that type in its constructor and receives
+that exact object. There's no "request bag" where you stash values under string keys
+(`$request->get('thing')`) and hope you spelled the key the same way twice. And nothing
+leaks from one request into the next, which matters most on servers that keep one PHP
+process alive across many requests (RoadRunner, FrankenPHP worker mode), where a fresh
+process per request isn't there to clean up after you.
+
+**Not this:** a string key, one typo away from `null`, and no type to say what's in it.
+
+```php
+$request->set('current_team', $team);
+// ...three files later...
+$team = $request->get('currnet_team');
+```
+
+**This:** one pipe puts the team into the scope by its type...
+
+```php
+final class BindCurrentTeam implements Pipe
+{
+    public function __construct(private ContainerInterface $scope, private TeamsTable $teams) {}
+
+    public function handle(Request $req, Response $res, array $args, callable $next): Response
+    {
+        $team = $this->teams->findById($args['team_id']);
+        $this->scope->singleton(TeamRecord::class, $team);
+        return $next($req, $res, $args);
+    }
+}
+```
+
+...and a later pipe or handler asks for the type and receives that exact team:
+
+```php
+public function __construct(private TeamRecord $team) {}
+```
 
 > **In plain terms:** a pipe can prepare something — say, load and authorize the record
-> for `/things/{id}` — and drop it in a per-request box. The handler just asks for that
-> type in its constructor and it's there, already loaded and already checked.
+> for `/things/{id}` — and drop it in a per-request box. The handler asks for the
+> *type* in its constructor (`ThingRecord`) and receives the specific *instance*: the record
+> the pipe already loaded for this request's `{id}`, already checked. Not a new, empty
+> `ThingRecord`, and not a lookup the handler has to do itself.
 
-**Local constraints in service of the whole.** Some pieces are deliberately strict so a
-larger mechanism stays correct. The container's `has()`, for instance, reports true only
-for things explicitly registered — not everything it *could* autowire — and that
-narrowness is exactly what lets a scope tell "mine" from "the parent's." The aim is for
-small, local rules to keep the bigger machine sound, so that where we've gotten it right
-you don't have to think about it.
+**Small strict pieces keep the big ones working.** Some pieces are stricter than they
+seem to need to be, on purpose, so something bigger stays correct. For example, the
+container's `get()` and `has()` sound like they answer the same question, and they
+don't. `get()` asks "can you give me one?" and builds almost any class on demand
+(*autowiring*). `has()` asks "did somebody register this on purpose?" and never builds
+anything. That sounds fussy, until you see what depends on it: a request's scope uses
+`has()` to decide which requests to hand up to the main container and which to handle
+itself. When a strict piece like that is doing its job, you never notice it.
 
-## Authorization is structural
+```php
+$container->singleton(Db::class, $db);       // registered on purpose
 
-**A forgotten check is an IDOR bug, so the check is made unforgettable.** The wall
-between one tenant's data and another's is a code-level ownership check, and a check
-each handler must *remember* to run eventually gets forgotten. So the framework
-resolves the record, consults its policy, and binds it in — before the handler runs.
-The handler cannot act on an object it didn't receive, which makes "forgot the
-ownership check" unrepresentable for routes that use this pattern.
+$container->get(ChecklistsTable::class);     // works: nobody registered it, but get() builds one
+$container->has(Db::class);                  // true: registered above
+$container->has(ChecklistsTable::class);     // false: get() can build it, but nobody registered it
+```
+
+What depends on it: each request gets a scope, holding this request's checklist.
+
+```php
+$scope = $container->scope();
+$scope->singleton(ChecklistRecord::class, $checklist);
+
+$scope->get(Db::class);
+// The main container has() Db, so the scope hands this up: everyone shares one database.
+
+$scope->get(DeleteChecklistHandler::class);
+// The main container doesn't has() [have] the handler, so the scope builds it here, and the
+// handler's ChecklistRecord comes from the scope: this request's checklist.
+```
+
+If `has()` said yes to everything `get()` *could* build, the scope would hand the handler
+up to the main container too, and the main container has never seen this request's
+checklist.
+
+## Authorization goes on the route
+
+**A forgotten check is an IDOR bug, so the check goes on the route.** IDOR (*insecure
+direct object reference*) is the bug where changing the id in a URL, `/checklists/41` to
+`/checklists/42`, gets you somebody else's checklist, because the code loaded the
+checklist by its id and never asked whether it was yours. In an app where many users
+share one database, the only thing between your data and theirs is an ownership check in
+the code, and a check each handler must *remember* to run eventually gets forgotten. So a route can declare its record and its
+policy, and then the framework resolves the record, consults the policy, and binds the
+record in, before the handler runs. The handler can't act on a record it didn't
+receive, so on routes that use this pattern, "forgot the ownership check" can't happen.
+
+**Not this:** an IDOR bug. Any logged-in user can delete any checklist by changing the id.
+
+```php
+public function handle(Request $req, Response $res, array $args, callable $next): Response
+{
+    $checklist = $this->checklists->findById($args['id']);
+    $this->checklists->delete($checklist);
+    return $res->withJson($this->presenter->success('Checklist deleted.'));
+}
+```
+
+**This:** the route declares the record and the action, and the policy decides.
+
+```php
+->delete('/checklists/{id:uuid}', [DeleteDeleteChecklist::class])
+    ->resolves(ChecklistRecord::class)
+    ->policy(ChecklistAction::Delete)
+```
+
+The route only *names* the record and the action. Once per kind of record, in a service
+provider's `boot()`, you tell the framework which table loads a checklist and which
+policy decides (see *Resolve → consult → bind*, below). Skip this and the first request
+to the route fails with "No resolution registered for ChecklistRecord. Call
+ResolutionRegistry::for()."
+
+```php
+public function boot(): void
+{
+    $this->container->get(ResolutionRegistry::class)
+        ->for(ChecklistRecord::class, ChecklistsTable::class, ChecklistPolicy::class);
+}
+```
+
+The policy is where "is this yours?" actually gets answered:
+
+```php
+final class ChecklistPolicy implements Policy
+{
+    public function __construct(private ChecklistsQuery $query) {}
+
+    public function consult(AuthContext $user, PolicyAction $action, object $checklist): Decision
+    {
+        return match ($action) {
+            ChecklistAction::Delete => $this->query->isOwnedBy($checklist->id, $user->getUserId())
+                ? Decision::grant()
+                : Decision::deny('Only the owner can delete a checklist.'),
+            // ...View, Edit, and the rest
+        };
+    }
+}
+```
+
+And the pipe only ever sees a checklist the policy said yes to:
+
+```php
+final class DeleteDeleteChecklist implements Pipe
+{
+    public function __construct(
+        private ChecklistRecord $checklist,   // loaded, and the policy said yes, before this pipe was built
+        private ChecklistsTable $checklists,
+        private Presenter $presenter,
+    ) {}
+    // ...
+}
+```
+
+**Only for routes that use this pattern.** The framework can't check what you didn't
+declare. Nothing stops a handler from reading the `{id}` route param, calling
+`findById()` itself, and doing its work, with no `resolves()` or `policy()` on the route.
+That handler runs fine, and that route has no wall. So make it a habit: a route with a
+record id in it gets `resolves()` and `policy()`, and a handler that looks a record up by
+an id from the request is worth a second look in review.
 
 > **In plain terms:** for a route like "edit *this* checklist," you don't load the
-> checklist inside the handler and hope you remembered to check the owner. You declare
-> the record and the rule on the route; the framework loads it, checks it, and only then
-> runs your code — with the loaded record already in hand.
+> checklist inside the handler and hope you remembered to check the owner. On the route,
+> you declare two things: the record (the checklist) and the action (edit). The record's
+> **policy** is the class that answers one question: may this user take this action on
+> this record? So the framework loads the checklist, asks the checklist's policy whether
+> this user may edit it, and only runs your code if the policy says yes. Your handler
+> receives the checklist already loaded and already checked.
 
-**Resolve → consult → bind.** Resolution is a pure lookup (record or 404). Policy
-consultation grants or denies (denied → 403). Binding hands the authorized record to
-the handler. Load once, authorize once, hand it over — instead of the
-`findById`-then-forget smell.
+**Resolve → consult → bind.** Resolve: load the record, or 404. Consult: ask the
+policy, and a no is a 403. Bind: hand the record to the handler. The record is loaded once and
+checked once, instead of each handler calling `findById()` and hoping it remembers the
+check. One call
+in a service provider tells the framework how to do all three for one kind of record:
 
-**Split by cohesion, not by count.** Three distinct questions: is the input well
-formed (validation), can this happen right now (invariant — quotas, state), and may
-*this actor* do *this action* on *this object* (policy). A policy is one class per
-resource type because its actions share context; an invariant is one class per rule
-because bundling unrelated rules into a `can*` bag is incidental grouping.
+```php
+$this->container->get(ResolutionRegistry::class)->for(
+    ChecklistRecord::class,   // resolve: this kind of record...
+    ChecklistsTable::class,   // ...loaded from this table
+    ChecklistPolicy::class,   // consult: this policy decides
+);
+```
 
-**Object policy complements RBAC, it doesn't replace it.** Coarse permissions are
-vertical (does the actor hold a capability); object policy is horizontal (may the
-actor touch this specific row). Both layers stay.
+**Group checks by what they share, not to keep the class count down.** Before a
+request does anything, there are three different questions to answer:
+
+- **Validation:** is the input well formed? (Is the title present, is the date a date?)
+- **Invariant:** can this happen right now? (Is the user under their checklist limit? Is
+  the order still open?)
+- **Policy:** may *this user* do *this action* to *this record*? (May Sam edit checklist
+  42?)
+
+A policy is one class per kind of record (`ChecklistPolicy`), because view, edit and
+delete on a checklist all look at the same things: who owns it, who it's shared with. An
+invariant is one class per rule, because "under the checklist limit" and "order is still
+open" have nothing to do with each other, and piling them into one `canDoStuff` class
+just because they're both checks makes a class you can't name.
+
+**Not this:** unrelated rules in one bag.
+
+```php
+final class ChecklistRules
+{
+    public function canAddItem(...) { ... }
+    public function isUnderPlanLimit(...) { ... }
+    public function canShare(...) { ... }
+    public function isNotArchived(...) { ... }
+}
+```
+
+**This:** one invariant per rule, each named for the rule it checks.
+
+```php
+final class ChecklistUnderItemLimit implements Invariant
+{
+    public function __construct(private ChecklistRecord $checklist, private ItemsQuery $items) {}
+
+    public function check(): ?Violation
+    {
+        return $this->items->countFor($this->checklist->id) < 100
+            ? null
+            : new Violation('A checklist holds 100 items.', 'item_limit');
+    }
+}
+```
+
+**Policies add to roles and permissions; they don't replace them.** RBAC (*role-based
+access control*) answers the broad question: does this user have a permission at all,
+like `admin.access` or `checklists.edit`? A policy answers the narrow one: may this user
+touch *this particular* checklist? You need both. An editor can edit checklists, but only
+their own.
+
+```php
+$router->intoJunction('api.authed')
+    ->group('/checklists/{id:uuid}', [new RequirePermissionPipe('checklists.edit')])  // permission: may they edit checklists at all?
+        ->resolves(ChecklistRecord::class)
+        ->patch('', [PatchUpdateChecklist::class])
+            ->policy(ChecklistAction::Edit)                                          // policy: may they edit this one?
+    ->end();
+```
 
 **Names that read like English.** You *consult* a policy and it *grants* or *denies*.
-An invariant `check()` returns nothing when all is well, or a `Violation` that carries
-its own reason. Deliberate, honest naming beats clever or borrowed vocabulary.
+An invariant's `check()` returns nothing when the rule holds, or a `Violation` that
+carries its own reason. Method names should say what happens in plain words.
 
-## Business logic is HTTP-agnostic
+**Not this:** `true` or `false` tells you nothing about why.
 
-**Results are values, not thrown strings.** A Handler has no `Request`/`Response`
-awareness — it takes a validated input and returns a structured result *value*, leaving
-the caller to decide what to do with it: an HTTP pipe maps it to a response, while an
-event dispatch may not need the value at all. That HTTP-agnosticism is exactly what lets
-one handler serve both an HTTP request and an event dispatch — a listener is just a
-handler registered on an event name.
+```php
+if (!$policy->isAllowed($user, 'edit', $checklist)) { /* ...why not? */ }
+```
+
+**This:**
+
+```php
+// A policy (ChecklistPolicy, above): may this user edit this checklist?
+$decision = $checklistPolicy->consult($user, ChecklistAction::Edit, $checklist);
+// Decision::grant(), or Decision::deny('Only the owner can do that.')
+
+// An invariant (ChecklistUnderItemLimit, above): does the rule hold right now?
+$invariant = new ChecklistUnderItemLimit($checklist, $itemsQuery);
+$violation = $invariant->check();
+// null if the rule holds, or a Violation that says why it doesn't
+```
+
+## Business logic doesn't know about HTTP
+
+**Handlers return results instead of throwing.** A handler knows nothing about HTTP: no
+`Request`, no `Response`. It takes validated input and *returns* a result (ok with data,
+or failed with errors), instead of throwing an exception with a message in it. Whoever
+called it decides what the result means: an HTTP pipe turns it into a JSON response,
+while an event may not care about the result at all. Because the handler never touches
+HTTP, the same handler can answer a web request *and* react to an event. A listener is
+just a handler registered on an event name.
+
+**Not this:** the handler reads the request and throws, so only a web request can use it.
+
+```php
+public function handle(Request $req): void
+{
+    if ($this->checklists->nameTaken($req->input('name'))) {
+        throw new Exception('That name is taken.');
+    }
+    // ...
+}
+```
+
+**This:** the handler returns a result, and the pipe decides what the result means for HTTP.
+
+```php
+// the handler
+if ($this->checklists->nameTaken($input->name)) {
+    return $this->result->fail(['name' => ['That name is taken.']]);
+}
+return $this->result->ok(['id' => $checklist->id]);
+
+// the pipe
+$result = $this->handler->handle($input);
+return $result->success
+    ? $res->withJson($this->presenter->withData($result->data)->success())
+    : $res->withJson($this->presenter->validationError(null, $result->errors), Response::HTTP_UNPROCESSABLE_ENTITY);
+```
+
+A handler can also listen for an event, with no HTTP anywhere:
+
+```php
+public function events(): array
+{
+    return ['checklist.item.checked' => [MarkChecklistCompletedListener::class]];
+}
+```
 
 ## The frontend is a toolkit, not a framework
 
-**Apps call it; it does not call apps.** The frontend is a composable toolkit on top of
-HTMX, not an inversion-of-control framework. Everything added to it defaults to the
-toolkit shape rather than drifting back toward framework coupling.
+**Your app calls it; it doesn't run your app.** A framework takes over: it owns
+startup and decides when your code runs. A toolkit is a box of functions your code calls
+when it wants them. The frontend is a toolkit on top of HTMX, and anything new added to
+it stays that shape: something your app calls, not something your app has to plug
+itself into.
 
-**Pure barrel, opt-in batteries.** Importing the package runs nothing — you take only
-what you call, and it tree-shakes. A separate `./init` entry wires the default
-listeners for those who want batteries. New capability is a named export or an explicit
-`initX()`, never a module that self-registers on import.
+**Not this:** (what a framework would ask of you)
 
-> **In plain terms:** `import` the package and nothing happens until you call something,
-> so you don't pay for features you don't use. Want the batteries-included setup? Import
-> `./init` and the common wiring turns on.
+```js
+new HandlrApp({ mount: '#app', routes, plugins: [modals, toasts] }).start();
+```
+
+**This:** call what you need, when you need it.
+
+```js
+import { openFormModal } from '@phillipsharring/handlr-frontend';
+
+openFormModal({ /* ... */ });
+```
+
+**Importing it does nothing; turning things on is up to you.** Importing the package
+runs no code. You take only the functions you call, and your bundler leaves the rest out
+of the file it ships. If you want the usual setup turned on all at once, import
+`./init`. Anything new added to the package follows the same rule: it's a function you
+import, or an `initX()` you call, never a file that switches itself on when imported.
+
+```js
+// Nothing runs. You get functions, and the bundle keeps only the ones you use.
+import { onAfterSwap, getRouteParams } from '@phillipsharring/handlr-frontend';
+
+// The usual setup, all at once: CSRF, boosted navigation, auth state, form responses.
+import '@phillipsharring/handlr-frontend/init';
+```
 
 **One global.** The package claims exactly one global (`window.htmx`, a single shared
 instance). It does not create `window.App`; your app builds that namespace and hangs on
 it only what it wants.
 
-**Declarative behavior over hand-rolled script; fill HTMX's gaps, don't wrap it.** HTMX
-makes the request declarative; this layer makes response-handling and small click
-behaviors declarative too, through a few `data-*` attributes, with a thin imperative
-registry as the escape hatch. Reach for a built-in HTML/attribute behavior first; write
-script only when the attribute layer can't express it.
+```js
+import * as HF from '@phillipsharring/handlr-frontend';
 
-**Straight-HTMX is a supported option; API/JSON is the default.** Server-rendered
-fragments are a blessed, scaffolded path you can reach for, without disturbing the
-default.
+window.App = {
+    ui: { openFormModal: HF.openFormModal, toast: HF.HandlrToast },
+};
+```
+
+**Attributes before script; fill HTMX's gaps, don't wrap it.** HTMX lets you describe a
+request with attributes (`hx-get`, `hx-target`) instead of writing JavaScript. Handlr
+does the same for what happens *after* the response and for small click behaviors
+(redirect, show a toast, reveal a thank-you message, copy to the clipboard), with a few
+`data-*` attributes such as `data-on-success="toast:Saved"`. When an attribute can't
+express it, there's a small registry where you write the JavaScript yourself. Reach for
+an attribute first; write script only when you have to.
+
+**Not this:**
+
+```js
+document.querySelector('#signup').addEventListener('htmx:afterRequest', (e) => {
+    if (e.detail.successful) document.querySelector('#thanks').classList.remove('hidden');
+});
+```
+
+**This:**
+
+```html
+<form hx-post="/api/signup" data-on-success="reveal:#thanks">…</form>
+<div id="thanks" class="hidden">You're on the list.</div>
+```
+
+**When no attribute can say it:** register an action once, then use it from markup.
+
+```js
+import { registerAction } from '@phillipsharring/handlr-frontend';
+
+registerAction('archive-toggle', (el, event) => { /* … */ });
+```
+
+```html
+<button data-action="archive-toggle">Archive</button>
+```
+
+**Straight-HTMX is a supported option; API/JSON is the default.** By default the
+backend returns JSON and the browser renders it with templates. *Straight-HTMX* means the
+backend returns finished HTML instead and HTMX drops it into the page. Both work, side by
+side in one app; JSON is what the skeleton starts with.
+
+**JSON (the default):** the API returns data, and a template on the page renders it.
+
+```html
+<ul hx-get="/api/widgets" hx-trigger="load" handlebars-array-template="widget-tpl"></ul>
+```
+
+**Straight-HTMX:** the route renders a view, and HTMX swaps in the HTML.
+
+```php
+$router->get('/widgets', [new ViewPipe('widgets')]);
+```
 
 ## Packaging and boundaries
 
-**The framework owns mechanism, not your data.** Core provides the seams — a request
-identity, hooks at the data layer, authorization primitives — and stays out of your
-tables. A feature that needs to own a table (undo, an audit log) is a **module** — or
-just your own app code, which shares the same shape (a service provider) — not a dormant
-core migration behind a flag. Core exposes the seam at zero cost when unused; any app
-opts a feature in with one install and pays nothing until it does. Clean schema
-ownership, lean core.
+**Build your app out of service providers.** A *service provider* is one class that
+plugs one feature into your app: its routes, its event listeners, its container
+bindings, and its database migrations, all declared in one place. Your own features are
+service providers. (In the skeleton, login and signup live in `AuthServiceProvider`.)
+Optional add-ons, like A/B testing, are service providers too, packaged as
+**modules** you install. It's the same shape either way, so a feature you build for one
+app can become a module for all your apps without rewiring it. You don't *have* to
+package anything as a module; the point is that you could, any time, for free.
+
+One provider is one whole feature:
+
+```php
+final class ChecklistsServiceProvider extends ServiceProvider
+{
+    public function routes(Router $router): void
+    {
+        $router->intoJunction('api.authed')
+            ->group('/checklists')
+                ->get('', [GetChecklistsList::class])
+                ->post('', [PostCreateChecklist::class])
+            ->end();
+    }
+
+    public function events(): array
+    {
+        return ['checklist.item.checked' => [MarkChecklistCompletedListener::class]];
+    }
+
+    public function migrationPaths(): array
+    {
+        return [__DIR__ . '/migrations'];
+    }
+}
+```
+
+And the app is the list of its providers. Turning a feature on or off is one line:
+
+```php
+// backend/app/config.php
+'providers' => [
+    App\Auth\AuthServiceProvider::class,
+    App\Checklists\ChecklistsServiceProvider::class,
+    Handlr\Module\Ab\AbServiceProvider::class,       // the A/B testing module: same shape, installed as a package
+],
+```
+
+This is also why the framework itself stays small. `handlr-backend` doesn't put any
+tables of its own in your database; even the sessions and users tables are migrations in
+*your* app, where you can read and change them. That holds even for the features that
+reach across your whole app, the kind some frameworks build in: an audit log of every
+change, or undo for any edit. Handlr doesn't ship those switched off behind a setting.
+It gives you a hook, and your provider brings the feature and its table.
+
+The hook for those two is the `ChangeRecorder`. Every time a table saves or deletes a
+record, it tells the `ChangeRecorder`. Out of the box that's a `NullRecorder`, which
+ignores the news, so the hook costs one cheap check per write and nothing more. An
+audit-log provider swaps in a recorder that writes each change to *its* table. An app
+that never adds the audit log never gets the table. (The same is true of real modules
+today: an app that never adds the A/B testing module never gets its tables.)
 
 **Domain-driven by default, but your layout is yours.** The recommended shape is to group
 a feature's pieces — its record, table, queries, pipes, handlers, policy, and listeners —
 in one domain folder, with a **service provider** tying it to the framework (routes,
 events, bindings). That service provider is the *one* thing the framework actually
-requires; a module and your own app code share exactly that shape, which is why a feature
-can start as app code and graduate to a module without changing how it's wired. Everything
-else is convention — organize by type (`Records/`, `Tables/`, `Pipes/`) instead of by
-domain if you prefer, the framework has no opinion about your folders. We reach for DDD
+requires (see above). Everything else is convention: organize by type (`Records/`, `Tables/`, `Pipes/`) instead of by
+feature if you prefer; the framework has no opinion about your folders. We reach for DDD
+(*domain-driven design*: group code by what it's about, not by what kind of class it is)
 because it keeps a feature's files together and its provider easy to find, not because the
 framework enforces it.
 
-**Co-versioned lockstep; a module is one dual-published unit.** The frontend runtime and
-backend framework are released in lockstep, so their versions can't drift. A module
-ships as a single repo with both halves at the same version, auto-discovered on both
-sides — no "did I install both halves at matching versions?"
+**By feature (recommended):**
 
-**Build and runtime are separate, and dev matches prod.** The build tool (compile HTML,
-no JS runtime) is deliberately separate from the runtime, so a static site can depend on
-the build package alone and add the runtime later against identical output. The build's
-dev server and production bake feed one rendering core, precisely so they produce the
-same HTML.
+```
+app/
+├── Checklists/   # record, table, policy, pipes, handlers, ChecklistsServiceProvider
+└── Teams/        # record, table, policy, pipes, handlers, TeamsServiceProvider
+```
 
-**Runtime code never imports `node:*`.** Browser-side code and build-time filesystem
-code live in separate exports. Mixing them is the exact bug class that once broke a
-production build, so the boundary is codified.
+**By type (also fine):**
 
-> **In plain terms:** code that runs in the browser and code that runs at build time
-> (which can touch the filesystem) are kept in separate files, so a filesystem call can't
-> accidentally get shipped to the browser.
+```
+app/
+├── Records/
+├── Tables/
+├── Policies/
+├── Pipes/
+└── Providers/
+```
 
-**Known debt is named, not normalized.** Where older code self-registers on import, that's
-recorded as debt with a stated direction, so new code sets the good precedent instead of
-growing the pile.
+**Frontend and backend share one version number.** The frontend runtime and the backend
+framework are always released together at the same version, so "which frontend goes with
+which backend" has one answer: the same number. A module works the same way: one repo,
+a frontend half on npm and a backend half on Composer, always the same version.
+`composer run module:install -- ab` installs both halves at the matching version. Then
+you add the module's provider to your `providers` list and run its migrations; the installer
+prints both steps.
+
+```js
+// frontend/package.json
+"@phillipsharring/handlr-frontend": "^0.19.0"
+
+// backend/composer.json
+"phillipsharring/handlr-backend": "^0.19.0"
+```
+
+**Build and runtime are separate, and dev matches prod.** `handlr-build` turns your
+pages and components into plain HTML files. `handlr-frontend` is the JavaScript that runs
+in the browser. They're separate packages on purpose: a static site can use the build
+package alone, and add the browser package later without the HTML changing. The dev
+server and the production build both use the same rendering code, so what you see locally
+is what ships.
+
+```js
+// package.json for a static site: the build package, and no browser runtime at all.
+"devDependencies": { "@phillipsharring/handlr-build": "^0.19.0" }
+```
+
+**Browser code never imports `node:*`.** Code that runs in the browser and code that
+runs at build time (which can read files from disk) live in separate files, with
+separate import paths. Mixing them once broke a production build, so now it's a rule.
+
+**Not this:** a browser file that reaches for the filesystem. The production build breaks.
+
+```js
+// src/app.js (runs in the browser)
+import { readdirSync } from 'node:fs';
+```
+
+**This:** each side imports from its own entry.
+
+```js
+// vite.config.js (runs at build time, and has a filesystem)
+import { resolveModuleDirs } from '@phillipsharring/handlr-build/module-dirs';
+
+// src/app.js (runs in the browser)
+import { initModules } from '@phillipsharring/handlr-build/modules';
+```
+
+**Known debt is written down, so nobody copies it.** A few older frontend modules still switch
+themselves on the moment they're imported, which breaks the "nothing runs until you call
+it" rule. That's written down as debt, with the plan to fix it, so nobody mistakes it for
+the pattern.
+
+**Not this:** (the old pattern) importing the file is enough to switch it on.
+
+```js
+// sortable.js
+document.addEventListener('htmx:afterSettle', wireSortables);
+```
+
+**This:** (the pattern for new code) nothing happens until you call it.
+
+```js
+// sortable.js
+export function initSortable() {
+    document.addEventListener('htmx:afterSettle', wireSortables);
+}
+```
 
 ## What we deliberately leave out
 
-Handlr says no to some things on purpose. Usually it isn't "that's hard" (though
-sometimes it is) — it's "there's already a simple, honest way to do this, and the
-abstraction would hide more than it helps."
+Handlr says no to some things on purpose. Usually the reason is that there's already a
+simple way to do the thing, and wrapping it in more framework would hide more than it
+helps.
 
-**No query builder.** The framework assembles only simple, boring SQL — basic CRUD and
-lookups. Anything past that goes in a query class, where you write real SQL. That's the
-right tool for the job: SQL isn't the enemy in a database-backed app, and a fluent
-builder that only approximates it tends to leak the moment a query gets interesting.
-Write the query, keep it readable, move on.
+**No query builder.** The framework writes only simple SQL itself: create, read, update,
+delete, and basic lookups. Anything past that goes in a query class, where you write the
+SQL yourself. SQL is already a good language for asking a database questions, and a
+query builder (PHP methods chained together to produce SQL) only imitates it. That
+imitation stops being enough the moment a query gets interesting, and then you're
+fighting the builder to get the SQL you could have just written.
 
-**No heavyweight ORM.** A record is plain data and a table is a thin gateway. There's no
-lazy-loading relation graph quietly firing extra queries behind a property access — you
-can see what hits the database, because you wrote it.
+**Not this:**
 
-**Multi-database is mostly already yours.** The framework hand-writes only trivial,
-portable SQL, and every non-trivial query already lives in *your* query classes — so
-pointing an app at PostgreSQL or SQLite is largely a matter of writing those queries for
-your engine. A first-party dialect layer for the small built-in SQL is
-[on the roadmap](/roadmap), but the way to get there is not a query builder.
+```php
+DB::table('checklists')->where('id', $id)->where('user_id', $uid)->count() > 0;
+```
+
+**This:**
+
+```php
+final class ChecklistsQuery extends Query
+{
+    public function isOwnedBy(string $checklistId, string $userId): bool
+    {
+        $sql = <<<'SQL'
+            SELECT 1
+            FROM   `checklists`
+            WHERE  `id` = ?
+            AND    `user_id` = ?
+            SQL;
+        return $this->exists($sql, [$this->uuidToBin($checklistId), $this->uuidToBin($userId)]);
+    }
+}
+```
+
+**No heavyweight ORM.** An ORM maps database rows to objects, and the heavy ones also
+load related rows for you the moment you touch a property. Handlr doesn't. A record is
+plain data, and a table loads and saves records. Nothing runs a query behind your back,
+so you can see everything that hits the database, because you wrote it.
+
+**Not this:** it looks like reading a property, but it's one query per checklist.
+
+```php
+foreach ($checklists as $checklist) {
+    echo count($checklist->items);
+}
+```
+
+**This:** one query, and you can see it, because it's in your query class.
+
+```php
+$counts = $this->items->countsFor($checklistIds);   // SELECT checklist_id, COUNT(*) ... GROUP BY checklist_id
+```
+
+**Other databases are mostly up to your queries.** The framework writes only simple SQL
+that works almost anywhere, and every interesting query already lives in *your* query
+classes. So moving an app to PostgreSQL or SQLite mostly means rewriting those queries
+for that database. Making the framework's own small bit of SQL work on other databases is
+[on the roadmap](/roadmap), and it won't need a query builder.
+
+```sql
+-- MySQL quotes names with backticks; PostgreSQL wants double quotes.
+-- The query is yours, so the change is yours to make, in your query class.
+SELECT 1 FROM "checklists" WHERE "id" = ? AND "user_id" = ?
+```
 
 ---
 
-*Kindred spirits:* if this resonates, you'll recognize the same instincts in Rust, Go, and
-Elm — strict about shape, generous with the error message. Handlr brings that school to a
-PHP + HTMX stack.
+*Kindred spirits:* Rust, Go, and Elm work the same way: strict about the shape of what
+you pass, and generous with the error message when you get it wrong. Handlr does that for
+PHP and HTMX.
 
 *Where these come from:* the [Architecture Decision Records](https://github.com/phillipsharring/handlr-mono/tree/main/docs/adr)
 (ADR 0001–0004) capture the debates and trade-offs behind them in full.

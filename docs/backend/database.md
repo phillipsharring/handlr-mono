@@ -129,18 +129,60 @@ final class ChecklistsQuery extends Query
     public function isOwnedBy(string $checklistId, string $userId): bool
     {
         $sql = <<<'SQL'
-            SELECT COUNT(*)
+            SELECT 1
             FROM   `checklists`
             WHERE  `id` = ?
             AND    `user_id` = ?
             SQL;
-        return $this->count($sql, [$this->uuidToBin($checklistId), $this->uuidToBin($userId)]) > 0;
+        return $this->exists($sql, [$this->uuidToBin($checklistId), $this->uuidToBin($userId)]);
     }
 }
 ```
 
-Protected helpers: `rows()`, `row()`, `scalar()`, `count()`, `column()`,
+Protected helpers: `rows()`, `row()`, `scalar()`, `count()`, `exists()`, `column()`,
 `uuidToBin()`, `binToUuid()`.
+
+### One base query, three answers
+
+`count()` and `exists()` take the query you'd use to fetch the rows, not a
+`COUNT(*)` query, and wrap it (`SELECT COUNT(*) FROM (…)`, `SELECT EXISTS(…)`). So one
+query can answer "which", "how many" and "any at all", and the three can't disagree:
+
+```php
+final class UserPostsQuery extends Query
+{
+    private const POSTS = <<<'SQL'
+        SELECT `id`, `name`, `description`
+        FROM   `posts`
+        WHERE  `user_id` = ?
+        SQL;
+
+    public function all(string $userId): array
+    {
+        return $this->rows(self::POSTS, [$this->uuidToBin($userId)]);
+    }
+
+    public function total(string $userId): int
+    {
+        return $this->count(self::POSTS, [$this->uuidToBin($userId)]);
+    }
+
+    public function any(string $userId): bool
+    {
+        return $this->exists(self::POSTS, [$this->uuidToBin($userId)]);
+    }
+}
+```
+
+Leave `LIMIT`/`OFFSET` off the base query: `count()` counts what the query returns, so a
+`LIMIT 10` would cap the count at 10. Add them where you fetch a page.
+
+> [!WARNING] `count()` used to take a `COUNT(*)` query
+> Before 0.20, `count()` ran a `SELECT COUNT(*)` query you wrote. Now it counts the rows
+> of the query you pass, so a `COUNT(*)` query would count its own single row and return
+> 1. `count()` throws when handed a query that starts with `SELECT COUNT(`; for any
+> `COUNT` query of your own (including one at the end of a `WITH` query), use
+> `(int) $this->scalar($sql, $params)`.
 
 ## Migrations & seeders
 
