@@ -64,8 +64,12 @@ class MigrationMaker implements MakerInterface
         $filename = "{$timestamp}_{$snakeName}.php";
         $path = getcwd() . '/migrations/' . $filename;
 
+        // "create_widgets_table" / "CreateWidgetsTable" names its table; anything
+        // else (add_index_to_posts) leaves a placeholder to fill in.
+        $table = preg_match('/^create_(\w+)_table$/', $snakeName, $m) === 1 ? $m[1] : 'your_table';
+
         $stub = file_get_contents($stubsPath . '/migration.stub');
-        $content = str_replace('{{className}}', $className, $stub);
+        $content = str_replace(['{{className}}', '{{table}}'], [$className, $table], $stub);
 
         return [
             new GeneratedFile($path, $content),

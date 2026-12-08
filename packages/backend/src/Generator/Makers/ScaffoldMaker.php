@@ -35,7 +35,8 @@ use Symfony\Component\Console\Input\InputOption;
  * - `CreateSeriesInput.php`
  * - `CreateSeriesHandler.php`
  * - `CreateSeriesPipe.php` (unless --no-pipe or --event-only)
- * - `CreateSeriesTest.php` (unless --event-only)
+ *
+ * And `tests/Unit/GamePlay/CreateSeries/CreateSeriesTest.php` (unless --event-only).
  */
 class ScaffoldMaker implements MakerInterface
 {
@@ -108,7 +109,7 @@ class ScaffoldMaker implements MakerInterface
         // Generate Test unless --event-only
         if (!$eventOnly) {
             $files[] = $this->generateFile(
-                "{$baseDir}/{$className}Test.php",
+                getcwd() . "/tests/Unit/{$name}/{$className}Test.php",
                 $stubsPath . '/scaffold/Test.stub',
                 $replacements
             );

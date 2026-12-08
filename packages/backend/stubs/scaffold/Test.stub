@@ -2,20 +2,14 @@
 
 declare(strict_types=1);
 
-use PHPUnit\Framework\TestCase;
+use {{namespace}}\{{className}}Handler;
+use {{namespace}}\{{className}}Input;
+use Handlr\Handlers\HandlerResult;
 
-class {{className}}Test extends TestCase
-{
-    public function testHandlerReturnsExpectedResult(): void
-    {
-        $handler = new App\{{name}}\{{className}}Handler();
-        $input = new App\{{name}}\{{className}}Input([
-            // TODO: Fill with test input
-        ]);
+it('{{className}} returns an ok result', function () {
+    $handler = new {{className}}Handler(new HandlerResult());
 
-        $result = $handler->handle($input);
+    $result = $handler->handle(new {{className}}Input([]));
 
-        $this->assertNotNull($result);
-        $this->assertTrue($result->ok);
-    }
-}
+    expect($result->success)->toBeTrue();
+});

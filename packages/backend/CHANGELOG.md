@@ -30,6 +30,18 @@
 
 ### Fixed
 
+- **PHP 8.6: no more session warnings in responses.** `DatabaseSessionDriver` now
+  implements `SessionIdInterface` and `SessionUpdateTimestampHandlerInterface`
+  (`create_sid()`, `validateId()`, `updateTimestamp()`). Without them PHP 8.6 warns on
+  every request, and the dev server prints the warning into the response ahead of the JSON.
+- **`make:scaffold` generates code that runs.** The pipe had the wrong `Request`/`Response`
+  imports, no constructor, and a stale `WidgetInput` reference; the test had a syntax error.
+  Now the pipe injects its handler, the input factory and the presenter; the input uses
+  `ValidatesRules`; and the test is a Pest test in `tests/Unit/<name>/`.
+- **`make:migration CreateWidgetsTable` names the table** (`widgets`) and starts it with
+  `id`, `created_at` and `updated_at`. Other names get a `your_table` placeholder.
+- **Symfony 8 is allowed** (`symfony/console`, `filesystem`, `process` `^7.0 || ^8.0`), so
+  apps can use Pest 5, which PHP 8.6 needs.
 - **The Kernel no longer overwrites a `ChangeRecorder` or `SessionTransport` you registered.**
   The app's bootstrap and every provider's `register()` run before the Kernel initializes,
   and the Kernel then bound its defaults (`NullRecorder`, `CookieTransport`) unconditionally,

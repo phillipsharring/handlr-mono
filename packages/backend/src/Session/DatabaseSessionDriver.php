@@ -8,6 +8,8 @@ use Handlr\Database\DatabaseException;
 use Handlr\Database\Db;
 use PDO;
 use SessionHandlerInterface;
+use SessionIdInterface;
+use SessionUpdateTimestampHandlerInterface;
 
 /**
  * Database-backed session storage driver.
@@ -93,7 +95,7 @@ use SessionHandlerInterface;
  * - **Analytics**: Query session data for active users, etc.
  * - **Cleanup**: Database handles cleanup more reliably than filesystem GC
  */
-class DatabaseSessionDriver implements SessionHandlerInterface
+class DatabaseSessionDriver implements SessionHandlerInterface, SessionIdInterface, SessionUpdateTimestampHandlerInterface
 {
     /**
      * @param Db     $db    Database connection
@@ -211,5 +213,39 @@ class DatabaseSessionDriver implements SessionHandlerInterface
         }
 
         return (int)$this->db->affectedRows();
+    }
+
+    /**
+     * A new session id: 32 hex characters, to fit the `id` VARCHAR(32) column.
+     *
+     * PHP 8.6 deprecates a save handler without create_sid() (required in PHP 9).
+     * Don't call session_create_id() here: it would ask this handler again.
+     */
+    public function create_sid(): string // NOSONAR: name set by SessionIdInterface
+    {
+        return bin2hex(random_bytes(16));
+    }
+
+    /**
+     * Whether a session id the browser sent is one we issued. PHP calls this under
+     * session.use_strict_mode, so an unknown id gets a fresh session instead.
+     */
+    public function validateId(string $id): bool
+    {
+        $sql = "SELECT 1 FROM `$this->table` WHERE `id` = :id";
+        $params = [':id' => $id];
+
+        return $this->db->execute($sql, $params)->fetch(PDO::FETCH_ASSOC) !== false;
+    }
+
+    /**
+     * The data didn't change, so only bump the access time (gc() uses it).
+     */
+    public function updateTimestamp(string $id, string $data): bool
+    {
+        $sql = "UPDATE `$this->table` SET `access` = :access WHERE `id` = :id";
+        $params = [':access' => time(), ':id' => $id];
+
+        return (bool)$this->db->execute($sql, $params);
     }
 }

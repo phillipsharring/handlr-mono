@@ -4,37 +4,38 @@ declare(strict_types=1);
 
 namespace {{namespace}};
 
+use Handlr\Api\Presenter;
+use Handlr\Core\Request;
+use Handlr\Core\Response;
+use Handlr\Handlers\ValidatedInputFactory;
 use Handlr\Pipes\Pipe;
-use Handlr\Request;
-use Handlr\Response;
 
+/**
+ * HTTP in, JSON out: build the input, call the handler, turn the result into a response.
+ */
 class {{className}}Pipe implements Pipe
 {
-    public function handle(
-        Request $request,
-        Response $response,
-        array $args,
-        callable $next
-    ): Response
+    public function __construct(
+        private ValidatedInputFactory $factory,
+        private {{className}}Handler $handler,
+        private Presenter $presenter,
+    ) {}
+
+    public function handle(Request $request, Response $response, array $args, callable $next): Response
     {
-        [$input, $errors] = $this->factory->makeValidatedInput(
-            $request,
-            WidgetInput::class,
-            'validateWidgetCreate'
-        );
+        [$input, $errors] = $this->factory->makeValidatedInput($request, {{className}}Input::class, 'validate');
         if ($errors) {
             return $response->withStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
-                ->withJson($this->presenter->validationError('Could not do the thing.', $errors));
+                ->withJson($this->presenter->validationError('Please check the form.', $errors));
         }
 
         $result = $this->handler->handle($input);
         if (!$result->success) {
-            $message = $result->errors[0] ?? 'Could not do the thing.';
             return $response->withStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
-                ->withJson($this->presenter->invariantError($message));
+                ->withJson($this->presenter->invariantError($result->errors[0] ?? '{{className}} failed.'));
         }
 
         return $response->withStatus(Response::HTTP_OK)
-            ->withJson($this->presenter->success('Thing was done successfully.'));
+            ->withJson($this->presenter->withData($result->data ?? [])->success());
     }
 }
