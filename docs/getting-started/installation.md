@@ -115,8 +115,9 @@ Pages go in `content/pages/`. The full config (root, manifest, outDir) is in
 
 ## Environment
 
-Backend config comes from a `.env` file next to the config directory (loaded via
-`vlucas/phpdotenv`) plus a PHP config file. At minimum, set the database DSN:
+Backend config comes from `backend/.env` (loaded via `vlucas/phpdotenv`) plus
+`backend/app/config.php`. `create-project` makes `backend/.env` for you from
+`backend/.env.example`; at minimum, fill in the database settings:
 
 ```bash
 # backend/.env
@@ -138,6 +139,7 @@ Everything is driven by composer/npm scripts — there is no `handlr` binary.
 # backend — create the schema, then serve the API
 cd backend
 composer run migrate       # run the next migration batch (composer run fresh = migrate:fresh + seed:fresh)
+composer run seed          # optional: two users to log in as, admin@example.com and user@example.com (password: password)
 composer run dev           # PHP server on http://localhost:8000
 
 # frontend — dev server with live-baked pages (in a second terminal)

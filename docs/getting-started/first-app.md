@@ -1,142 +1,297 @@
 # Your First App
 
-This walks the full path of one feature — a "widgets" list — from a route to a
-handler to a rendered page. It assumes you scaffolded with
-`composer create-project phillipsharring/handlr-app` (see [Installation](./installation)).
+This builds one feature, a list of widgets, all the way from the database to a page in
+the browser. Every step here runs as written. It assumes you've scaffolded an app (see
+[Installation](./installation)):
+
+```bash
+composer create-project phillipsharring/handlr-app my-app
+```
 
 ## Anatomy of a scaffolded app
 
 ```
 backend/
-├── app/                 # your code, grouped by feature
-│   ├── routes.php       # declares the cross-cutting junctions
-│   └── Widgets/         # a feature: provider, pipes, handlers, table, record
-├── bootstrap.php        # locates the app root, boots the Kernel
-├── config/              # app config + provider list
-├── migrations/          # schema
-└── public/              # the web entrypoint
+├── app/                 # your code, one folder per feature
+│   ├── config.php       # app config, including the list of service providers
+│   └── routes.php       # the junctions: shared pipe stacks that routes attach to
+├── bootstrap.php        # loads .env and config, builds the container
+├── migrations/          # the database schema
+├── seeds/               # starter data (two users: admin@example.com and user@example.com)
+├── tests/               # Pest tests
+└── public/              # the web entry point
+
+frontend/
+├── content/pages/       # one HTML file per page
+├── content/layouts/     # page shells: base and admin
+└── src/                 # the JavaScript entry
 ```
 
-Two files set the frame: `app/routes.php` declares the [junctions](/backend/routing#junctions)
-(the shared CORS/session/CSRF/auth pipe stacks), and each feature's **service
-provider** fills them.
+## 0. Point it at a database
 
-## 1. Generate the pieces
+`create-project` made `backend/.env` for you. Fill in your database settings:
 
-Use the [makers](/backend/cli) to scaffold a record, a table, and an endpoint. These
-are composer scripts — run them from `backend/`:
+```bash
+# backend/.env
+DB_DSN="mysql:host=127.0.0.1;port=3306;dbname=my_app;charset=utf8mb4"
+DB_USER="my_app"
+DB_PASSWORD="..."
+```
+
+Then create the skeleton's tables (users, sessions, roles and so on):
 
 ```bash
 cd backend
-composer run make:record WidgetRecord
-composer run make:table WidgetsTable
-composer run make:migration create_widgets_table
-composer run make:scaffold ListWidgets          # Input + Handler + Pipe + Test
-```
-
-Fill in the migration and run it:
-
-```bash
 composer run migrate
 ```
 
-## 2. The flow, end to end
+## 1. Generate the pieces
 
-A request moves through four small pieces (see [Core Concepts](/backend/concepts)):
+The [makers](/backend/cli) write the starting files for you. Run them from `backend/`:
 
-**Pipe** — HTTP-facing. Builds validated input, calls the handler, maps the result:
+```bash
+composer run make:record Widgets/WidgetRecord
+composer run make:table Widgets/Widgets -- --record=WidgetRecord
+composer run make:migration CreateWidgetsTable
+composer run make:scaffold Widgets/ListWidgets
+composer run make:seed widgets
+```
+
+That's a record (one widget), a table (loads and saves widgets), a migration (the
+`widgets` table), a scaffold (an input, a handler, a pipe, and a test for listing
+widgets), and a seed file for some starter widgets:
+
+```
+app/Widgets/WidgetRecord.php
+app/Widgets/WidgetsTable.php
+app/Widgets/ListWidgets/ListWidgetsInput.php
+app/Widgets/ListWidgets/ListWidgetsHandler.php
+app/Widgets/ListWidgets/ListWidgetsPipe.php
+migrations/<timestamp>_create_widgets_table.php
+seeds/widgets.php
+tests/Unit/Widgets/ListWidgets/ListWidgetsTest.php
+```
+
+## 2. Fill them in
+
+**The migration** already creates `widgets` with an id and timestamps. Add a `name`:
 
 ```php
-final class ListWidgets implements Pipe
-{
-    public function __construct(
-        private ListWidgetsHandler $handler,
-        private Presenter $presenter,
-    ) {}
+// migrations/<timestamp>_create_widgets_table.php
+CREATE TABLE IF NOT EXISTS `widgets` (
+    `id` BINARY(16) NOT NULL PRIMARY KEY,
+    `name` VARCHAR(120) NOT NULL,
+    `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` DATETIME DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP
+)
+```
 
-    public function handle(Request $req, Response $res, array $args, callable $next): Response
-    {
-        $result = $this->handler->handle($req->getRouteParams());
-        return $res->withJson($this->presenter->withData($result->data)->success());
-    }
+**The record** gets a property for each column you added:
+
+```php
+// app/Widgets/WidgetRecord.php
+class WidgetRecord extends Record
+{
+    protected bool $useUuid = true;
+
+    public string $name;
+    // ...
 }
 ```
 
-**Handler** — pure logic, no HTTP:
+**The seed** adds three widgets:
 
 ```php
-final class ListWidgetsHandler implements Handler
+// seeds/widgets.php
+use App\Widgets\WidgetsTable;
+
+return [
+    WidgetsTable::class => [
+        ['name' => 'Sprocket'],
+        ['name' => 'Gizmo'],
+        ['name' => 'Doohickey'],
+    ],
+];
+```
+
+Create the table and load the starter data:
+
+```bash
+composer run migrate
+composer run seed
+```
+
+**The handler** is where the work happens. Ask for the table in the constructor, and
+return the widgets:
+
+```php
+// app/Widgets/ListWidgets/ListWidgetsHandler.php
+class ListWidgetsHandler implements Handler
 {
-    public function __construct(private WidgetsTable $table, private HandlerResult $result) {}
+    public function __construct(
+        private WidgetsTable $widgets,
+        private HandlerResult $result,
+    ) {}
 
     public function handle(array|HandlerInput $input): ?HandlerResult
     {
-        $widgets = $this->table->findWhere([], [], [['created_at', 'DESC']]);
-        return $this->result->ok(array_map(fn($w) => $w->toArray(), $widgets));
+        $widgets = $this->widgets->findWhere([], [], [['name', 'ASC']]);
+
+        return $this->result->ok(array_map(fn ($widget) => $widget->toArray(), $widgets));
     }
 }
 ```
 
-**HandlerInput** validates the shape (for a write); **HandlerResult** carries the
-outcome. The same handler could run as an [event listener](/backend/events) unchanged.
+(Add `use App\Widgets\WidgetsTable;` at the top.) The pipe that `make:scaffold`
+generated already does the rest: it builds the input, calls this handler, and turns the
+result into JSON. You don't need to change it.
 
-## 3. Register the route
+## 3. Add the route
 
-In your feature's provider, attach the route to a junction:
+A **service provider** plugs a feature into the app. Create one for widgets:
 
 ```php
-final class WidgetsServiceProvider extends ServiceProvider
+// app/Widgets/WidgetsServiceProvider.php
+<?php
+
+declare(strict_types=1);
+
+namespace App\Widgets;
+
+use App\Widgets\ListWidgets\ListWidgetsPipe;
+use Handlr\Core\Routes\Router;
+use Handlr\Core\ServiceProvider;
+
+class WidgetsServiceProvider extends ServiceProvider
 {
     public function routes(Router $router): void
     {
-        $router->intoJunction('api.authed')
+        $router->intoJunction('api.basic')
             ->group('/widgets')
-                ->get('', [ListWidgets::class])
-                ->post('', [CreateWidget::class])
+                ->get('', [ListWidgetsPipe::class])
             ->end();
     }
 }
 ```
 
-Then add `WidgetsServiceProvider` to the provider list in `config/`. See
-[Service Providers](/backend/service-providers).
+`api.basic` is one of the [junctions](/backend/routing#junctions) declared in
+`app/routes.php`: it's under `/api`, with no login required, so this route is
+`GET /api/widgets`. Then turn the feature on by adding the provider to the list in
+`app/config.php`:
 
-## 4. Wire the frontend page
+```php
+'providers' => [
+    App\Auth\AuthServiceProvider::class,
+    App\Profile\ProfileServiceProvider::class,
+    App\Widgets\WidgetsServiceProvider::class,
+],
+```
 
-Create a page that renders the endpoint with a [client-side template](/frontend/htmx):
+## 4. Add the page
 
 ```html
 <!-- frontend/content/pages/widgets.html -->
-<layout name="app" title="Widgets" />
+<layout name="base" title="Widgets" />
 
-<h1>Widgets</h1>
-<ul hx-get="/api/widgets" hx-trigger="auth-load, refresh"
-    hx-target="this" hx-select="unset" hx-swap="innerHTML"
-    handlebars-array-template="widget-tpl" data-requires-auth></ul>
+<div class="max-w-lg mx-auto">
+    <h1 class="text-xl font-bold">Widgets</h1>
+
+    <ul hx-get="/api/widgets" hx-trigger="load"
+        hx-target="this" hx-select="unset" hx-swap="innerHTML"
+        handlebars-array-template="widget-tpl"></ul>
+</div>
 
 <template id="widget-tpl">
-  {{#each data}}
-    <li data-id="{{id}}">{{name}}</li>
-  {{/each}}
+    {{#each data}}
+        <li data-id="{{id}}">{{name}}</li>
+    {{/each}}
 </template>
 ```
 
-`data-requires-auth` + `hx-trigger="auth-load"` defers the fetch until the user is
-known ([Auth State](/frontend/auth-state)); the `<template>` renders the JSON
-[envelope](/backend/api-responses). Run both servers (`php -S` and `npm run dev`) and
-open the page.
+When the page loads, HTMX asks `/api/widgets` for the list, and the `<template>`
+renders the JSON it gets back (see [HTMX Patterns](/frontend/htmx)).
 
-## 5. Run the tests
+## 5. Run it
 
-`make:scaffold` generated a test alongside the pipe. Run the suite:
+Two terminals:
 
 ```bash
-composer run test        # from backend/ — Pest under the hood
+cd backend && composer run dev      # the API, on http://localhost:8000
+cd frontend && npm run dev          # the site, on http://localhost:5173
 ```
+
+Open http://localhost:5173/widgets: Doohickey, Gizmo, Sprocket. The frontend's dev
+server passes `/api` requests through to the backend, so the page and the API share one
+address.
+
+## 6. Run the tests
+
+Two tests need to know about what you just built.
+
+**The scaffolded test** still builds the handler the old way, with only a
+`HandlerResult`. Give it a stand-in table:
+
+```php
+// tests/Unit/Widgets/ListWidgets/ListWidgetsTest.php
+use App\Widgets\ListWidgets\ListWidgetsHandler;
+use App\Widgets\ListWidgets\ListWidgetsInput;
+use App\Widgets\WidgetRecord;
+use App\Widgets\WidgetsTable;
+use Handlr\Handlers\HandlerResult;
+
+it('ListWidgets returns the widgets', function () {
+    $widgets = $this->createMock(WidgetsTable::class);
+    $widgets->method('findWhere')->willReturn([new WidgetRecord(['name' => 'Gizmo'])]);
+
+    $result = (new ListWidgetsHandler($widgets, new HandlerResult()))->handle(new ListWidgetsInput([]));
+
+    expect($result->success)->toBeTrue();
+    expect($result->data[0]['name'])->toBe('Gizmo');
+});
+```
+
+**The route-table test** (`tests/Feature/RoutesTest.php`) checks that the app has
+exactly the routes it expects, so a new route fails it until you add it to the list.
+That's on purpose: no route sneaks in unnoticed. Add a line to `EXPECTED_API_ROUTES`
+(and `use` the two classes at the top):
+
+```php
+['GET', '/api/widgets', [...STACK_BASIC, ListWidgetsPipe::class], WidgetsServiceProvider::class],
+```
+
+Then:
+
+```bash
+composer run test        # from backend/
+```
+
+## 7. Lock it down
+
+Right now anyone can see the widgets. To require a login, move the route to the
+`api.authed` junction:
+
+```php
+$router->intoJunction('api.authed')
+```
+
+and tell the page to wait until the user is known:
+
+```html
+<ul hx-get="/api/widgets" hx-trigger="auth-load"
+    hx-target="this" hx-select="unset" hx-swap="innerHTML"
+    handlebars-array-template="widget-tpl" data-requires-auth></ul>
+```
+
+`data-requires-auth` with `hx-trigger="auth-load"` holds the request until the frontend
+knows someone is logged in ([Auth State](/frontend/auth-state)). Logged out, the API now
+answers 401. Log in at http://localhost:5173/login as `user@example.com`, password
+`password` (one of the two users `composer run seed` created), and the list is back.
+
+In the route-table test, change `STACK_BASIC` to `STACK_AUTHED` on your widgets line.
 
 ## Where to go next
 
-- [Authorization](/backend/authorization) — make `/widgets/{id}` load and authorize the
-  record before the handler runs.
-- [Validation](/backend/validation) — validate the create form's input.
-- [Declarative Behavior](/frontend/declarative) — handle form results with attributes.
+- [Authorization](/backend/authorization): make `/widgets/{id}` load the widget and
+  check the user may see it, before the handler runs.
+- [Validation](/backend/validation): validate the input for creating a widget.
+- [Declarative Behavior](/frontend/declarative): handle form results with attributes.
