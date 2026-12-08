@@ -4,6 +4,12 @@ The *why* behind Handlr: the reasons things are shaped the way they are. When a 
 are how it gets answered. They're also a fair way to decide whether Handlr is for
 you: if you nod along, you'll be at home; if you don't, that's useful to know early.
 
+**Heads up: there's a lot here.** Pipes, handlers, policies, scopes, containers: a whole
+pile of new words, and a code example for nearly every one. Don't try to memorize it.
+Skim it, keep what clicks, and keep moving. Every idea on this page gets its own page
+later, and it'll make a lot more sense once you've seen it running. Grab a coffee. ☕
+Let's go.
+
 Every principle comes with code. Where there's a tempting wrong way, you'll see it
 first (**Not this**), then the Handlr way (**This**). Where a principle gets dense,
 there's an **In plain terms** note underneath it.
@@ -95,6 +101,34 @@ public function __construct(private TaxRates $taxRates, private HandlerResult $r
 
 // in a test:
 $handler = new PriceOrderHandler(new FakeTaxRates(['NC' => 0.0475]), new HandlerResult());
+```
+
+**Interfaces say what a class does, not what it needs.** Handlr's interfaces leave the
+constructor out, so your class can ask for whatever it needs. One policy needs a query
+class; another needs a clock and a config value. Both implement the same `Policy`,
+because `Policy` only cares about `consult()`. The one exception is on purpose:
+`HandlerInput` *does* declare its constructor, because the framework builds your input
+itself, straight from the request, so every input has to accept the same two arguments.
+More on this on the [Container](/backend/container) page.
+
+```php
+interface Policy
+{
+    public function consult(AuthContext $actor, PolicyAction $action, object $resource): Decision;
+}
+
+// Two policies, two different constructors, one interface:
+final class ChecklistPolicy implements Policy
+{
+    public function __construct(private ChecklistsQuery $query) {}
+    // ...
+}
+
+final class EventPolicy implements Policy
+{
+    public function __construct(private Clock $clock, private Config $config) {}
+    // ...
+}
 ```
 
 **One shape in, and it fails loud.** A method takes one shape of input. If `orderBy`
