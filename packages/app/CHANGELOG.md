@@ -4,6 +4,15 @@
 target). It co-versions in lockstep with the framework; this file records changes to the
 **skeleton itself**. Full commit-level detail is in git history.
 
+## Unreleased
+
+- **Installs on PHP 8.6.** `pestphp/pest` is now `^5.4` (no Pest 4 release allows 8.6),
+  and `symfony/console` accepts `^7.0 || ^8.0`. Needs the matching handlr-backend.
+- **`create-project` cleans up after itself.** A new `scripts/post-create.php` runs last:
+  it creates `backend/.env` from `backend/.env.example`, trims the root `composer.json`
+  to the `check` script, and removes the root `composer.lock` and `vendor/`.
+  `CHANGELOG.md` is no longer copied into new apps.
+
 ## 0.19.0
 
 Lockstep bump. No functional changes to the app skeleton this release.

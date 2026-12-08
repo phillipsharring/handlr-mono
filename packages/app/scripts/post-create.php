@@ -11,13 +11,22 @@ declare(strict_types=1);
  * composer.lock and vendor/ that only contain Composer's own autoloader.
  * None of that belongs to the new app.
  *
- * This keeps the root composer.json for `composer check` and nothing else,
+ * It creates backend/.env from backend/.env.example (if there isn't one yet),
+ * keeps the root composer.json for `composer check` and nothing else,
  * removes the root lock file and vendor/, then removes itself. The app's real
  * dependencies live in backend/composer.json and frontend/package.json.
  */
 
 $root = dirname(__DIR__);
 $composerPath = $root . '/composer.json';
+
+// A fresh app needs a backend/.env to boot at all. Start from the example; the
+// database settings in it still need filling in.
+$envPath = $root . '/backend/.env';
+if (!file_exists($envPath) && file_exists($root . '/backend/.env.example')) {
+    copy($root . '/backend/.env.example', $envPath);
+    echo "Created backend/.env from backend/.env.example. Fill in your database settings.\n";
+}
 
 $composer = json_decode((string) file_get_contents($composerPath), true, flags: JSON_THROW_ON_ERROR);
 
