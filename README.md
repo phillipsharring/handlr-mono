@@ -57,6 +57,11 @@ The composer packages (`backend`, `app`) are published to Packagist via git-subt
 
 Architecture decisions live in [`docs/adr`](docs/adr). Start with [ADR 0001 — Combine graspr and handlr](docs/adr/0001-combine-graspr-and-handlr.md).
 
+The docs site (https://handlr.dev) runs locally with hot reload in Docker:
+`docker compose up -d`, then https://handlr.test (through the
+[basic-services](https://github.com/phillipsharring/basic-services) proxy) or
+http://localhost:5178. Without Docker: `npm install && npm run docs:dev`.
+
 ## License
 
 MIT

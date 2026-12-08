@@ -15,6 +15,16 @@ export default defineConfig({
   // Keep internal ops notes out of the published site.
   srcExclude: ['BACKLOG.md', '**/README.md'],
 
+  // Local dev in Docker (docker-compose.yml), behind the basic-services proxy
+  // at https://handlr.test. File-change events from the Mac don't always reach
+  // the container, so poll there (WATCH_POLL); plain npm run docs:dev keeps events.
+  vite: {
+    server: {
+      allowedHosts: ['handlr.test'],
+      watch: process.env.WATCH_POLL ? { usePolling: true, interval: 300 } : undefined,
+    },
+  },
+
   themeConfig: {
     // Wordmark already reads "HANDLR" — show the logo, drop the duplicate text.
     logo: '/handlr.png',

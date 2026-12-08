@@ -1,0 +1,26 @@
+# Local docs: https://handlr.test through the basic-services proxy
+# (~/Sites/basic-services), or http://localhost:5178 directly.
+services:
+  docs:
+    container_name: handlr-docs
+    build: .
+    ports:
+      - "5178:5173"
+    environment:
+      # File-change events from macOS into the container get dropped; see docs/.vitepress/config.mjs.
+      WATCH_POLL: "1"
+    volumes:
+      - .:/app
+      # Linux node_modules, kept apart from the Mac's.
+      - node_modules:/app/node_modules
+      - docs_node_modules:/app/docs/node_modules
+    networks:
+      - shared
+
+volumes:
+  node_modules:
+  docs_node_modules:
+
+networks:
+  shared:
+    external: true
