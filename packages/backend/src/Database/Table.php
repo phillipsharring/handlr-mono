@@ -41,16 +41,11 @@ use RuntimeException;
  * ['deleted_at' => null]                    // deleted_at IS NULL
  * ```
  *
- * **Comparison operators (indexed array, operator first):**
+ * **Comparison operators (indexed array, operator first; [18, '>='] throws):**
  * ```php
  * ['age' => ['>=', 18]]                     // age >= 18
  * ['status' => ['<>', 'deleted']]           // status <> 'deleted'
  * ['name' => ['!=', 'admin']]               // name != 'admin'
- * ```
- *
- * **Comparison operators (indexed array, value first):**
- * ```php
- * ['age' => [18, '>=']]                     // age >= 18
  * ```
  *
  * **Comparison operators (associative array):**

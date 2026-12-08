@@ -141,10 +141,7 @@ final class Kernel
         // and global pipes so LogPipe can inject the same instance.
         $this->container->singleton(RequestTrace::class, new RequestTrace());
 
-        // Change-capture seam: no-op by default so Table always has something to call
-        // (and pays only a boolean check when nothing is recording). A module — undo,
-        // audit — rebinds ChangeRecorder to a real recorder in its provider.
-        $this->container->bind(ChangeRecorder::class, NullRecorder::class);
+        $this->registerReplaceableDefaults();
 
         $this->registerLogger();
         $this->registerDatabase();
@@ -192,12 +189,33 @@ final class Kernel
         $sessionHandler = new DatabaseSessionDriver($db);
         $session = new Session($sessionHandler);
         $this->container->singleton(SessionInterface::class, $session);
+    }
 
-        // How the session id is carried in/out is pluggable. Default to PHP's
-        // native cookie behavior (transparent — no behavior change). Apps serving
-        // native/cookieless clients rebind this to a HeaderTransport (or a
-        // ChainSessionTransport) in bootstrap. See ADR 0005.
-        $this->container->bind(SessionTransport::class, CookieTransport::class);
+    /**
+     * Defaults that an app or a module is meant to replace.
+     *
+     * The app's bootstrap and every provider's register() run BEFORE the Kernel
+     * initializes, so a plain bind() here would silently overwrite whatever they
+     * chose. Each default is bound only when nothing is registered yet.
+     *
+     * - ChangeRecorder: the change-capture seam. NullRecorder records nothing, so a
+     *   Table pays one boolean check per write. A module (undo, an audit log)
+     *   registers a real recorder in its provider's register().
+     * - SessionTransport: how the session id travels. CookieTransport is PHP's
+     *   native cookie behavior. Apps serving native/cookieless clients register a
+     *   HeaderTransport (or a ChainSessionTransport) in bootstrap. See ADR 0005.
+     */
+    private function registerReplaceableDefaults(): void
+    {
+        $this->bindUnlessRegistered(ChangeRecorder::class, NullRecorder::class);
+        $this->bindUnlessRegistered(SessionTransport::class, CookieTransport::class);
+    }
+
+    private function bindUnlessRegistered(string $abstract, string $concrete): void
+    {
+        if (!$this->container->has($abstract)) {
+            $this->container->bind($abstract, $concrete);
+        }
     }
 
     /**

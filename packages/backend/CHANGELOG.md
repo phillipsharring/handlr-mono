@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Changed (breaking)
+
+- **`Query::count()` now counts the rows of the query you pass**, by wrapping it:
+  `SELECT COUNT(*) FROM (<your query>) AS counted`. Before, it ran a `COUNT(*)` query you
+  wrote. Pass the query you'd use to fetch the rows, so one base query can feed `rows()`,
+  `count()` and `exists()` and the three always agree. A query starting with
+  `SELECT COUNT(` now throws (it would count its own single row and return 1). **To
+  upgrade:** change `$this->count($sql, ...)` on a `COUNT(*)` query to
+  `(int) $this->scalar($sql, ...)`, which works before and after this release; do this
+  for a `WITH ... SELECT COUNT(*)` query too, since the check only sees the start of the
+  query.
+
+### Added
+
+- **`Query::exists()`**: whether a query returns at least one row, by wrapping it in
+  `SELECT EXISTS(...)`. Use a dedicated check (`SELECT 1 FROM ... WHERE ...`) or the same
+  base query you pass to `rows()` and `count()`.
+
 ### Security
 
 - **Route params now win over the request body** in `ValidatedInputFactory::makeValidatedInput()`.
@@ -9,6 +27,14 @@
   field could replace a route param of the same name, so `PATCH /things/{mine}` with
   `{"id": "{yours}"}` could act on a record the route's policy never authorized. Apps that
   pinned the route id through `$additionalData` keep working unchanged.
+
+### Fixed
+
+- **The Kernel no longer overwrites a `ChangeRecorder` or `SessionTransport` you registered.**
+  The app's bootstrap and every provider's `register()` run before the Kernel initializes,
+  and the Kernel then bound its defaults (`NullRecorder`, `CookieTransport`) unconditionally,
+  silently replacing an audit/undo module's recorder or an app's `HeaderTransport`. Each
+  default is now bound only when nothing is registered yet.
 
 ## 0.19.0
 

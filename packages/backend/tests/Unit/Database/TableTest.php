@@ -130,6 +130,27 @@ it('findWhere returns hydrated records', function () {
     expect($rows[1]->id)->toBe(2);
 });
 
+it('findWhere takes a comparison operator first: [operator, value]', function () {
+    $db = $this->createMock(DbInterface::class);
+    $stmt = $this->createMock(PDOStatement::class);
+
+    $db->expects($this->once())
+        ->method('execute')
+        ->with($this->stringContains('WHERE `age` >= ?'), [18])
+        ->willReturn($stmt);
+    $stmt->method('fetchAll')->willReturn([]);
+
+    (new TestTable($db))->findWhere([], ['age' => ['>=', 18]]);
+});
+
+it('findWhere does not guess a swapped [value, operator]; it throws', function () {
+    $db = $this->createMock(DbInterface::class);
+    $db->expects($this->never())->method('execute');
+
+    expect(fn () => (new TestTable($db))->findWhere([], ['age' => [18, '>=']]))
+        ->toThrow(Handlr\Database\DatabaseException::class, 'operator first');
+});
+
 it('insert sets auto-increment id on record', function () {
     $db = $this->createMock(DbInterface::class);
 
