@@ -4,7 +4,7 @@
 target). It co-versions in lockstep with the framework; this file records changes to the
 **skeleton itself**. Full commit-level detail is in git history.
 
-## Unreleased
+## 0.20.0
 
 - **Installs on PHP 8.6.** `pestphp/pest` is now `^5.4` (no Pest 4 release allows 8.6),
   and `symfony/console` accepts `^7.0 || ^8.0`. Needs the matching handlr-backend.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.0
+
+Lockstep bump. No functional changes to `create-handlr-static` this release; the README links the docs at https://handlr.dev.
+
 ## 0.19.0
 
 Lockstep bump. No functional changes to `@phillipsharring/create-handlr-static` this release.
