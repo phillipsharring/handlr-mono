@@ -2,3 +2,6 @@
 /handlr.png export-ignore
 /h.png export-ignore
 /.gitattributes export-ignore
+
+# The skeleton's release history, not the new app's
+/CHANGELOG.md export-ignore

@@ -18,11 +18,12 @@
         "post-create-project-cmd": [
             "@composer install --working-dir=backend --no-interaction",
             "npm --prefix frontend install",
-            "@check"
+            "@check",
+            "php scripts/post-create.php"
         ]
     },
     "scripts-descriptions": {
         "check": "Structural check of the generated app (migration names, duplicate routes, module refs). Run any time; also runs once after create-project.",
-        "post-create-project-cmd": "Installs the backend (composer) and frontend (npm) halves after scaffolding, then runs the structural check."
+        "post-create-project-cmd": "Installs the backend (composer) and frontend (npm) halves after scaffolding, runs the structural check, then strips the skeleton's own package details from the root composer.json."
     }
 }

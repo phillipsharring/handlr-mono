@@ -2,7 +2,7 @@
 
 The frontend half of a Handlr app, built on [Handlr Frontend](https://github.com/phillipsharring/handlr-mono/tree/main/packages/frontend)  - an HTMX + Handlebars + Tailwind CSS runtime. Scaffolded as part of `composer create-project phillipsharring/handlr-app`.
 
-📖 **Documentation:** https://phillipsharring.github.io/handlr-mono/frontend/
+📖 **Documentation:** https://handlr.dev/frontend/
 
 ## Getting Started
 

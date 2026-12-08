@@ -4,7 +4,7 @@
 
 A lightweight PHP middleware-style framework built around the **Pipe + Handler** pattern.
 
-📖 **Documentation:** https://phillipsharring.github.io/handlr-mono/backend/
+📖 **Documentation:** https://handlr.dev/backend/
 
 ## Installation
 
