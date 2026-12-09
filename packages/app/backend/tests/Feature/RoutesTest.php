@@ -108,12 +108,10 @@ final class RoutesTestState
         $ref = new ReflectionClass($router);
 
         $routesProp = $ref->getProperty('routes');
-        $routesProp->setAccessible(true);
         /** @var array<string, array<int, array{pattern: string, pipes: array}>> $routesByMethod */
         $routesByMethod = $routesProp->getValue($router);
 
         $originsProp = $ref->getProperty('routeOrigins');
-        $originsProp->setAccessible(true);
         self::$origins = $originsProp->getValue($router);
 
         $byKey = [];

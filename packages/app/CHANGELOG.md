@@ -4,6 +4,16 @@
 target). It co-versions in lockstep with the framework; this file records changes to the
 **skeleton itself**. Full commit-level detail is in git history.
 
+## 0.20.2
+
+### Fixed
+
+- **The home page logo shows.** `index.html` pointed at `/images/handlr.png`, which the
+  skeleton never shipped. The logo is now `frontend/public/img/handlr.png`, at `/img/handlr.png`.
+- **No PHP 8.5+ deprecation notices from `RoutesTest`.** It called
+  `ReflectionProperty::setAccessible()`, which does nothing since PHP 8.1 and is deprecated
+  since 8.5.
+
 ## 0.20.1
 
 ### Fixed

@@ -114,6 +114,10 @@ return [
 ];
 ```
 
+`composer run seed` runs the files in `seeds/` in filename order. The skeleton's are
+numbered (`001_users.php`, `002_roles_permissions.php`) because roles need users first;
+`widgets.php` doesn't depend on anything, so it needs no number and simply runs last.
+
 Create the table and load the starter data:
 
 ```bash
@@ -229,10 +233,15 @@ address.
 Two tests need to know about what you just built.
 
 **The scaffolded test** still builds the handler the old way, with only a
-`HandlerResult`. Give it a stand-in table:
+`HandlerResult`, so it fails now that the handler also asks for a table. Replace the
+whole file with a test that hands the handler a stand-in table:
 
 ```php
+<?php
 // tests/Unit/Widgets/ListWidgets/ListWidgetsTest.php
+
+declare(strict_types=1);
+
 use App\Widgets\ListWidgets\ListWidgetsHandler;
 use App\Widgets\ListWidgets\ListWidgetsInput;
 use App\Widgets\WidgetRecord;
@@ -252,8 +261,17 @@ it('ListWidgets returns the widgets', function () {
 
 **The route-table test** (`tests/Feature/RoutesTest.php`) checks that the app has
 exactly the routes it expects, so a new route fails it until you add it to the list.
-That's on purpose: no route sneaks in unnoticed. Add a line to `EXPECTED_API_ROUTES`
-(and `use` the two classes at the top):
+That's on purpose: no route sneaks in unnoticed. Add the two classes to the `use`
+lines at the top of the file:
+
+```php
+use App\Widgets\ListWidgets\ListWidgetsPipe;
+use App\Widgets\WidgetsServiceProvider;
+```
+
+Without them, PHP reads `ListWidgetsPipe::class` as the bare string `'ListWidgetsPipe'`,
+and the test fails comparing it to `App\Widgets\ListWidgets\ListWidgetsPipe`. Then add a
+line to `EXPECTED_API_ROUTES`:
 
 ```php
 ['GET', '/api/widgets', [...STACK_BASIC, ListWidgetsPipe::class], WidgetsServiceProvider::class],

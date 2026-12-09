@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.2
+
+Lockstep bump. No functional changes to `create-handlr-static` this release.
+
 ## 0.20.1
 
 Lockstep bump. No functional changes to `create-handlr-static` this release.
