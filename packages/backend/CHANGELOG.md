@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.20.1
+
+### Fixed
+
+- **The makers run on Symfony Console 8.** `GeneratorRunner` called `Application::add()`,
+  which Console 8 removed, so every `composer run make:*` failed with "Call to undefined
+  method". It now uses `addCommand()`, like the migrate, seed and module scripts already did.
+- **Symfony ranges are `^7.4 || ^8.0`.** `addCommand()` arrived in Console 7.4, so the old
+  `^7.0` floor allowed versions the scripts can't run on.
+
 ## 0.20.0
 
 ### Changed (breaking)

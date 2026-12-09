@@ -4,6 +4,15 @@
 target). It co-versions in lockstep with the framework; this file records changes to the
 **skeleton itself**. Full commit-level detail is in git history.
 
+## 0.20.1
+
+### Fixed
+
+- **`backend/.env.example` ships with the skeleton.** The backend `.gitignore` pattern `.env*`
+  also matched the example, so it was never committed and `create-project` had no
+  `backend/.env` to create. The `.gitignore` now keeps `.env.example`.
+- **`symfony/console` is `^7.4 || ^8.0`**, to match the framework.
+
 ## 0.20.0
 
 - **Installs on PHP 8.6.** `pestphp/pest` is now `^5.4` (no Pest 4 release allows 8.6),

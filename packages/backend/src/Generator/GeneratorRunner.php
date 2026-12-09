@@ -71,7 +71,7 @@ class GeneratorRunner
         $app = new Application('make', '1.0.0');
 
         foreach ($this->makers as $maker) {
-            $app->add($this->buildCommand($maker));
+            $app->addCommand($this->buildCommand($maker));
         }
 
         try {

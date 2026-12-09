@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.1
+
+Lockstep bump. No functional changes to `handlr-build` this release.
+
 ## 0.20.0
 
 Lockstep bump. No functional changes to `handlr-build` this release; the README links the docs at https://handlr.dev.
