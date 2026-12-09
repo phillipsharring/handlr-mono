@@ -8,6 +8,9 @@ export default defineConfig({
   description: 'A lightweight PHP Pipe + Handler framework and its HTMX frontend toolkit.',
   base: '/',
   cleanUrls: true,
+  // Tutorials link to the reader's own dev servers (http://localhost:5173/...).
+  // Those can't resolve at build time; every other dead link still fails the build.
+  ignoreDeadLinks: 'localhostLinks',
   lastUpdated: true,
 
   head: [['link', { rel: 'icon', type: 'image/png', href: '/handlr.png' }]],

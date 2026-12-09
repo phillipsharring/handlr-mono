@@ -224,7 +224,7 @@ cd backend && composer run dev      # the API, on http://localhost:8000
 cd frontend && npm run dev          # the site, on http://localhost:5173
 ```
 
-Open http://localhost:5173/widgets: Doohickey, Gizmo, Sprocket. The frontend's dev
+Open http://localhost:5173/widgets and you'll see Doohickey, Gizmo and Sprocket. The frontend's dev
 server passes `/api` requests through to the backend, so the page and the API share one
 address.
 
