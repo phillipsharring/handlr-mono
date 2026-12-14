@@ -27,12 +27,15 @@ Render a `<template>` into the modal as a working form:
 import { openFormModal } from '@phillipsharring/handlr-frontend';
 
 openFormModal({
-    templateId: 'new-checklist-template',   // id of a <template> (no '#')
+    // id of a <template> (no '#')
+    templateId: 'new-checklist-template',
     title: 'New checklist',
     size: 'sm',
     formUrl: '/api/checklists',
-    formMethod: 'post',                     // 'post' | 'patch' — required to set hx-*
-    fields: { name: '' },                   // populate inputs by name attribute
+    // 'post' | 'patch' — required to set hx-*
+    formMethod: 'post',
+    // populate inputs by name attribute
+    fields: { name: '' },
 });
 ```
 
@@ -94,7 +97,8 @@ Non-`confirm*` `data-*` keys on the trigger become the request payload.
 
 ```js
 import { HandlrToast } from '@phillipsharring/handlr-frontend';
-HandlrToast.show({ message: 'Saved.', status: 'success' });   // success | warning | error
+// success | warning | error
+HandlrToast.show({ message: 'Saved.', status: 'success' });
 ```
 
 Toasts auto-dismiss (5s default). They're also raised declaratively via the

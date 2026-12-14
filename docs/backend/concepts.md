@@ -3,9 +3,13 @@
 Handlr is a middleware-style ("pipe") framework. One request flows through a small,
 readable set of abstractions:
 
-```
-Kernel  →  Router::dispatch()  →  request-scoped Container  →  Pipeline of Pipes  →  Handler
-```
+<div class="flow">
+  <div class="flow-step">Kernel</div>
+  <div class="flow-step"><code>Router::dispatch()</code></div>
+  <div class="flow-step">Request-scoped Container</div>
+  <div class="flow-step">Pipeline of Pipes</div>
+  <div class="flow-step flow-end">Handler</div>
+</div>
 
 Everything below the pipe layer is HTTP-agnostic: the same **Handler** serves an
 HTTP request and an event dispatch. The two ideas that make the whole thing tick —
@@ -19,7 +23,12 @@ passes control on or short-circuits.
 ```php
 interface Pipe
 {
-    public function handle(Request $request, Response $response, array $args, callable $next): Response;
+    public function handle(
+        Request $request,
+        Response $response,
+        array $args,
+        callable $next,
+    ): Response;
 }
 ```
 
@@ -56,7 +65,10 @@ server-set fields).
 ```php
 interface HandlerInput
 {
-    public function __construct(array $body = [], ?Validator $validator = null);
+    public function __construct(
+        array $body = [],
+        ?Validator $validator = null,
+    );
 }
 ```
 
@@ -76,8 +88,11 @@ A **HandlerResult** is the structured outcome of a handler — never static, alw
 injected instance:
 
 ```php
-$this->result->ok($data, $meta);       // success
-$this->result->fail($errors, $meta);   // failure
+// success
+$this->result->ok($data, $meta);
+
+// failure
+$this->result->fail($errors, $meta);
 ```
 
 It carries `success`, `data`, `errors`, `meta`. The calling pipe maps it to a

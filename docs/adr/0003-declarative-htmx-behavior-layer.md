@@ -83,7 +83,8 @@ lose power versus raw `addEventListener`.
 
 ```html
 <button data-action="archive-task" data-id="…">Archive</button>
-<button data-toggle="#filters">Filters</button>   <!-- built-in action -->
+<!-- built-in action -->
+<button data-toggle="#filters">Filters</button>
 ```
 
 - `data-action="name"` → looks up a registered handler, calls `handler(el, event)`.
@@ -145,10 +146,17 @@ central delegation so each event still has exactly one body listener:
 import { registerAction, onClick, onFormSuccess, onFormError, onHtmx }
   from '@phillipsharring/handlr-frontend';
 
-registerAction('archive-task', (el) => { … });     // powers data-action="archive-task"
-onClick('[data-star]', (el, e) => { … });           // delegated click, no closest() boilerplate
-onFormSuccess('#signup form', (data, form) => { … });// parsed JSON + form element
-onHtmx('htmx:afterSettle', '#grid', (el, e) => { … });// generic delegated htmx event
+// powers data-action="archive-task"
+registerAction('archive-task', (el) => { … });
+
+// delegated click, no closest() boilerplate
+onClick('[data-star]', (el, e) => { … });
+
+// parsed JSON + form element
+onFormSuccess('#signup form', (data, form) => { … });
+
+// generic delegated htmx event
+onHtmx('htmx:afterSettle', '#grid', (el, e) => { … });
 ```
 
 `registerAction` and `onAction` are the same primitive (alias). `onFormSuccess`
@@ -182,9 +190,12 @@ New modules expose explicit init functions and are called by the `./init` bundle
 they do **not** self-register at import:
 
 ```
-packages/frontend/src/core/delegation.js    // shared: one body listener per (event,type); onClick/onHtmx primitives
-packages/frontend/src/core/actions.js        // registerAction/onAction + built-in actions + initActions()
-packages/frontend/src/core/form-response.js  // data-on-success/-error + onFormSuccess/onFormError + initFormResponses()
+// shared: one body listener per (event,type); onClick/onHtmx primitives
+packages/frontend/src/core/delegation.js
+// registerAction/onAction + built-in actions + initActions()
+packages/frontend/src/core/actions.js
+// data-on-success/-error + onFormSuccess/onFormError + initFormResponses()
+packages/frontend/src/core/form-response.js
 ```
 
 - `index.js` (pure barrel) gains the named exports: `registerAction`, `onAction`,

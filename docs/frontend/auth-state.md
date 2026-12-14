@@ -12,9 +12,14 @@ One request per page load answers the auth question, cached for everything that 
 ```js
 import { getAuthData, checkAuth, refreshAuthData } from '@phillipsharring/handlr-frontend';
 
-await checkAuth();        // boolean
-await getAuthData();      // { authenticated, username, permissions[] } — cached
-await refreshAuthData();  // invalidate + re-fetch (call after login/logout)
+// boolean
+await checkAuth();
+
+// { authenticated, username, permissions[] } — cached
+await getAuthData();
+
+// invalidate + re-fetch (call after login/logout)
+await refreshAuthData();
 ```
 
 `getAuthData()` maps `GET /api/auth/me` to `{ authenticated, username, permissions }`;
@@ -55,7 +60,8 @@ once:
 ```js
 import { registerAdminPermissionPrefixes } from '@phillipsharring/handlr-frontend';
 registerAdminPermissionPrefixes([
-    ['/admin/billing/', 'billing.manage'],   // most-specific first
+    // most-specific first
+    ['/admin/billing/', 'billing.manage'],
     ['/admin/',         'admin.access'],
 ]);
 ```

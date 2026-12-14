@@ -155,9 +155,12 @@ export default {
     siteName: 'My Site',
     siteUrl: 'https://example.com',
     copyright: '© 2026 …',
-    flatRoutes: false,        // or true | { keepExtension: ['404'] }
-    minify: false,            // or true | { removeComments: false }
-    devCss: '/styles/style.css?direct',  // dev-only FOUC fix (needs ?direct)
+    // or true | { keepExtension: ['404'] }
+    flatRoutes: false,
+    // or true | { removeComments: false }
+    minify: false,
+    // dev-only FOUC fix (needs ?direct)
+    devCss: '/styles/style.css?direct',
     modules: [ /* module objects */ ],
 };
 ```
@@ -179,7 +182,8 @@ export default defineConfig({
     plugins: [tailwindcss(), handlrBuild({ siteConfig })],
     build: {
         outDir: '../dist',
-        manifest: true,          // required — the baker reads dist/.vite/manifest.json
+        // required — the baker reads dist/.vite/manifest.json
+        manifest: true,
         emptyOutDir: true,
         rollupOptions: { input: { app: './src/app.js' } },
     },

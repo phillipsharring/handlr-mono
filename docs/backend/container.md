@@ -7,10 +7,17 @@ the rest of the framework leans on hard: **request scopes**.
 ## Registration
 
 ```php
-$container->bind(LoggerInterface::class, Logger::class);   // interface → concrete
-$container->singleton(Db::class, $db);                     // shared instance
-$container->factory(Report::class, fn() => new Report());  // new every resolution
-$container->alias('log', LoggerInterface::class);          // second name
+// interface → concrete
+$container->bind(LoggerInterface::class, Logger::class);
+
+// shared instance
+$container->singleton(Db::class, $db);
+
+// new every resolution
+$container->factory(Report::class, fn() => new Report());
+
+// second name
+$container->alias('log', LoggerInterface::class);
 
 $logger = $container->get(LoggerInterface::class);
 ```
@@ -48,9 +55,11 @@ overlay for a single request.
 
 ```php
 $scope = $container->scope();
-$scope->singleton(ChecklistRecord::class, $record);  // request-only binding
+// request-only binding
+$scope->singleton(ChecklistRecord::class, $record);
 
-$handler = $scope->get(DeleteChecklist::class);       // receives $record by type hint
+// receives $record by type hint
+$handler = $scope->get(DeleteChecklist::class);
 ```
 
 The resolution rule inside a scope:
@@ -70,12 +79,20 @@ shares it.
 // A pipe hands a value to everything downstream, by type:
 final class BindCurrentTeam implements Pipe
 {
-    public function __construct(private ContainerInterface $container, private TeamsTable $teams) {}
+    public function __construct(
+        private ContainerInterface $container,
+        private TeamsTable $teams,
+    ) {}
 
-    public function handle(Request $req, Response $res, array $args, callable $next): Response
-    {
+    public function handle(
+        Request $req,
+        Response $res,
+        array $args,
+        callable $next,
+    ): Response {
         $team = $this->teams->findById($args['team_id']);
-        $this->container->scope();                 // (dispatch already opened one)
+        // (dispatch already opened one)
+        $this->container->scope();
         // ...bind into the active request scope...
         return $next($req, $res, $args);
     }

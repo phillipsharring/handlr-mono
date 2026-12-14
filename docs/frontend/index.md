@@ -45,7 +45,8 @@ handlr-frontend declares these as peers (you install them):
 
 ```bash
 npm install @phillipsharring/handlr-frontend
-npm install htmx.org handlebars sortablejs   # peers
+# peers
+npm install htmx.org handlebars sortablejs
 ```
 
 - `htmx.org@^2.0` — the transport.

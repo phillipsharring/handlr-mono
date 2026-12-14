@@ -26,9 +26,13 @@ Below the pipe layer, everything is Handler/HandlerInput.
 
 ## The request path
 
-```
-Kernel  →  Router::dispatch()  →  request-scoped Container  →  Pipeline of Pipes  →  Handler
-```
+<div class="flow">
+  <div class="flow-step">Kernel</div>
+  <div class="flow-step"><code>Router::dispatch()</code></div>
+  <div class="flow-step">Request-scoped Container</div>
+  <div class="flow-step">Pipeline of Pipes</div>
+  <div class="flow-step flow-end">Handler</div>
+</div>
 
 Two ideas hold it together:
 

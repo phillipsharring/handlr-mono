@@ -14,7 +14,8 @@ $rules = [
     'name'     => 'required|string|max:120',
     'age'      => 'nullable|int|min:0',
     'role'     => 'in|admin,editor,viewer',
-    'password' => 'required|string|confirmed',   // checks password_confirmation
+    // checks password_confirmation
+    'password' => 'required|string|confirmed',
 ];
 ```
 
@@ -25,11 +26,20 @@ $rules = [
 ## Running it
 
 ```php
-$validator->validate($data, $rules);   // bool
-$validator->isValid();                  // bool
-$validator->errors();                   // ['field' => ['message', ...]]
-$validator->sanitized('email');         // the cleaned value
-$validator->sanitized();                // all cleaned values
+// bool
+$validator->validate($data, $rules);
+
+// bool
+$validator->isValid();
+
+// ['field' => ['message', ...]]
+$validator->errors();
+
+// the cleaned value
+$validator->sanitized('email');
+
+// all cleaned values
+$validator->sanitized();
 ```
 
 After a value passes its rule it is **sanitized** automatically — unless the rule is
@@ -78,8 +88,10 @@ final class CreateChecklistInput implements HandlerInput
     public string  $name;
     public ?string $user_id;
 
-    public function __construct(array $body = [], private ?Validator $validator = null)
-    {
+    public function __construct(
+        array $body = [],
+        private ?Validator $validator = null,
+    ) {
         $this->errors = $this->runValidation([
             'name'    => 'required|string|max:120',
             'user_id' => 'required|uuid',
@@ -104,9 +116,14 @@ Validation cleans **input**. For **output**, use `OutputSanitizer` — a static 
 called at render time, not during validation:
 
 ```php
-OutputSanitizer::html($value);   // HTML-escape
-OutputSanitizer::url($value);    // URL context
-OutputSanitizer::js($value);     // JS context
+// HTML-escape
+OutputSanitizer::html($value);
+
+// URL context
+OutputSanitizer::url($value);
+
+// JS context
+OutputSanitizer::js($value);
 ```
 
 Keeping these separate is deliberate: sanitizing on input loses information; escaping

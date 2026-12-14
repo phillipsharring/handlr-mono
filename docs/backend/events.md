@@ -11,7 +11,8 @@ logic written for an HTTP request runs unchanged as an event listener.
 
 ```php
 $events->register('checklist.item.checked', $markCompletedListener);
-$events->dispatch('checklist.item.checked', $input);   // runs every listener, in order
+// runs every listener, in order
+$events->dispatch('checklist.item.checked', $input);
 ```
 
 `dispatch()` (aliased `dispatchNow()`) runs each registered listener synchronously,

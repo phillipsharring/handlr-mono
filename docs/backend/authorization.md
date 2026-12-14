@@ -68,7 +68,11 @@ namespace Handlr\Policies;
 interface Policy
 {
     /** @param TResource $resource */
-    public function consult(AuthContext $actor, PolicyAction $action, object $resource): Decision;
+    public function consult(
+        AuthContext $actor,
+        PolicyAction $action,
+        object $resource,
+    ): Decision;
 }
 ```
 
@@ -90,8 +94,11 @@ final class ChecklistPolicy implements Policy
 {
     public function __construct(private ChecklistsQuery $query) {}
 
-    public function consult(AuthContext $actor, PolicyAction $action, object $resource): Decision
-    {
+    public function consult(
+        AuthContext $actor,
+        PolicyAction $action,
+        object $resource,
+    ): Decision {
         assert($resource instanceof ChecklistRecord && $action instanceof ChecklistAction);
         $uid = $actor->getUserId();
 
@@ -128,13 +135,18 @@ The handler then receives it **by type hint** — nothing else to wire:
 final class DeleteDeleteChecklist implements Pipe
 {
     public function __construct(
-        private ChecklistRecord $checklist,   // resolved + authorized, injected
+        // resolved + authorized, injected
+        private ChecklistRecord $checklist,
         private ChecklistsTable $table,
         private Presenter $presenter,
     ) {}
 
-    public function handle(Request $req, Response $res, array $args, callable $next): Response
-    {
+    public function handle(
+        Request $req,
+        Response $res,
+        array $args,
+        callable $next,
+    ): Response {
         $this->checklist->deleted_at = date('Y-m-d H:i:s');
         $this->table->update($this->checklist);
         return $res->withJson($this->presenter->success('Checklist deleted.'));
@@ -155,9 +167,12 @@ service provider's `boot()`:
 public function boot(): void
 {
     $this->container->get(ResolutionRegistry::class)->for(
-        ChecklistRecord::class,   // the record
-        ChecklistsTable::class,   // how to load it
-        ChecklistPolicy::class,   // how to authorize it
+        // the record
+        ChecklistRecord::class,
+        // how to load it
+        ChecklistsTable::class,
+        // how to authorize it
+        ChecklistPolicy::class,
     );
 }
 ```
@@ -171,10 +186,13 @@ defaults):
 ```php
 $router->intoJunction('api.authed')
     ->group('/checklists/{id:uuid}')
-        ->resolves(ChecklistRecord::class)->policy(ChecklistAction::View)  // group default
-        ->get('', [GetOneChecklist::class])                               // inherits View
+        // group default
+        ->resolves(ChecklistRecord::class)->policy(ChecklistAction::View)
+        // inherits View
+        ->get('', [GetOneChecklist::class])
         ->patch('', [PatchUpdateChecklist::class])
-            ->policy(ChecklistAction::Edit)                               // per-route override
+            // per-route override
+            ->policy(ChecklistAction::Edit)
         ->delete('', [DeleteDeleteChecklist::class])
             ->policy(ChecklistAction::Delete)
     ->end();
@@ -191,7 +209,8 @@ namespace Handlr\Invariants;
 
 interface Invariant
 {
-    public function check(): ?Violation;   // null = holds; a Violation = the complaint
+    // null = holds; a Violation = the complaint
+    public function check(): ?Violation;
 }
 ```
 

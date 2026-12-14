@@ -18,7 +18,8 @@ import { onClick, onEvent, onHtmx } from '@phillipsharring/handlr-frontend';
 
 onClick('[data-thing]', (el, event) => { /* el = closest match */ });
 onEvent('input', '[data-live]', (el, event) => { … });
-onHtmx('htmx:afterRequest', 'form', (el, event) => { … });   // resolves el from event.detail.elt
+// resolves el from event.detail.elt
+onHtmx('htmx:afterRequest', 'form', (el, event) => { … });
 ```
 
 ## Named actions — `data-action`

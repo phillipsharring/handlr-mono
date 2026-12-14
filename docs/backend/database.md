@@ -11,10 +11,12 @@ must include `dbname=`) but connects **lazily** on the first query. Register it 
 **singleton** so one connection (and one transaction) is shared across a request.
 
 ```php
-$db->execute('SELECT * FROM users WHERE id = ?', [$id]);   // returns PDOStatement|false
+// returns PDOStatement|false
+$db->execute('SELECT * FROM users WHERE id = ?', [$id]);
 $db->insertId();
 $db->beginTransaction(); $db->commit(); $db->rollBack();
-$db->uuidToBin($uuid);   $db->binToUuid($bin);             // 16-byte BINARY ↔ string, idempotent
+// 16-byte BINARY ↔ string, idempotent
+$db->uuidToBin($uuid);   $db->binToUuid($bin);
 ```
 
 `DbInterface` also has a `NullDb` implementation for tests.
@@ -34,10 +36,14 @@ docblocks, not real properties.
  */
 final class ChecklistRecord extends Record
 {
-    protected bool $useUuid = true;              // UUIDv7 id generated on construct
-    protected array $uuidColumns = ['user_id'];  // extra UUID cols to decode
+    // UUIDv7 id generated on construct
+    protected bool $useUuid = true;
+
+    // extra UUID cols to decode
+    protected array $uuidColumns = ['user_id'];
     protected array $casts = ['created_at' => 'date'];
-    protected array $computed = ['item_count'];  // present on read, excluded from writes
+    // present on read, excluded from writes
+    protected array $computed = ['item_count'];
 }
 ```
 
@@ -60,7 +66,8 @@ record class:
 /** @extends Table<ChecklistRecord> */
 final class ChecklistsTable extends Table
 {
-    protected string $tableName   = 'checklists';       // note: $tableName, not $table
+    // note: $tableName, not $table
+    protected string $tableName   = 'checklists';
     protected string $recordClass = ChecklistRecord::class;
 }
 ```
@@ -71,12 +78,23 @@ resolver carry the concrete record type through to your IDE and static analysis.
 ### Reads
 
 ```php
-$table->findById($id);                                  // ?Record — use for pk lookups
-$table->findFirst($columns, $conditions, $orderBy);     // ?Record
-$table->findWhere($columns, $conditions, $orderBy, $limit, $offset);  // Record[]
-$table->paginate($columns, $conditions, $page, $perPage, $orderBy);   // {data, meta}
-$table->count($conditions);                             // int
-$table->hydrate($rawRow);                               // Record — from a custom-query row
+// ?Record — use for pk lookups
+$table->findById($id);
+
+// ?Record
+$table->findFirst($columns, $conditions, $orderBy);
+
+// Record[]
+$table->findWhere($columns, $conditions, $orderBy, $limit, $offset);
+
+// {data, meta}
+$table->paginate($columns, $conditions, $page, $perPage, $orderBy);
+
+// int
+$table->count($conditions);
+
+// Record — from a custom-query row
+$table->hydrate($rawRow);
 ```
 
 > [!TIP] Use `findById()` for primary-key lookups
@@ -92,10 +110,17 @@ and won't decode the binary UUIDs, so `$record->user_id` would be raw bytes.
 ### Writes
 
 ```php
-$table->insert($record);         // returns the record (auto-inc id back-filled for non-uuid rows)
-$table->insertMany($records);    // single multi-row INSERT (ids not back-filled)
-$table->update($record);         // affected rows; excludes pk + updated_at; throws with no id
-$table->delete($record);         // hard delete; affected rows
+// returns the record (auto-inc id back-filled for non-uuid rows)
+$table->insert($record);
+
+// single multi-row INSERT (ids not back-filled)
+$table->insertMany($records);
+
+// affected rows; excludes pk + updated_at; throws with no id
+$table->update($record);
+
+// hard delete; affected rows
+$table->delete($record);
 ```
 
 For soft delete, keep a `deleted_at` column and set it via `update()` rather than
@@ -106,12 +131,18 @@ For soft delete, keep a `deleted_at` column and set it via `update()` rather tha
 `$conditions` is an assoc array with a small operator vocabulary:
 
 ```php
-['user_id' => $uid]                       // equality
-['deleted_at' => null]                    // IS NULL
-['archived_at' => ['NOT NULL']]           // IS NOT NULL
-['count' => ['>=', 10]]                   // operator + value
-['status' => ['IN', ['active', 'pinned']]] // IN (empty IN → 0=1)
-['name' => ['LIKE', '%grocery%']]         // LIKE
+// equality
+['user_id' => $uid]
+// IS NULL
+['deleted_at' => null]
+// IS NOT NULL
+['archived_at' => ['NOT NULL']]
+// operator + value
+['count' => ['>=', 10]]
+// IN (empty IN → 0=1)
+['status' => ['IN', ['active', 'pinned']]]
+// LIKE
+['name' => ['LIKE', '%grocery%']]
 ```
 
 `orderBy` is **indexed**, not assoc: `[['created_at', 'DESC'], ['name', 'ASC']]`.
@@ -126,8 +157,10 @@ write SQL directly (HEREDOC/NOWDOC, backtick identifiers, one clause per line):
 ```php
 final class ChecklistsQuery extends Query
 {
-    public function isOwnedBy(string $checklistId, string $userId): bool
-    {
+    public function isOwnedBy(
+        string $checklistId,
+        string $userId,
+    ): bool {
         $sql = <<<'SQL'
             SELECT 1
             FROM   `checklists`

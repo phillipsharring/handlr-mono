@@ -76,7 +76,10 @@ interface SessionTransport
     public function extract(Request $request): ?string;
 
     /** token → X: put the session id back on the response, in this modality. */
-    public function emit(Response $response, string $sessionId): Response;
+    public function emit(
+        Response $response,
+        string $sessionId,
+    ): Response;
 }
 ```
 

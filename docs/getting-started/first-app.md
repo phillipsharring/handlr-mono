@@ -220,8 +220,11 @@ renders the JSON it gets back (see [HTMX Patterns](/frontend/htmx)).
 Two terminals:
 
 ```bash
-cd backend && composer run dev      # the API, on http://localhost:8000
-cd frontend && npm run dev          # the site, on http://localhost:5173
+# the API, on http://localhost:8000
+cd backend && composer run dev
+
+# the site, on http://localhost:5173
+cd frontend && npm run dev
 ```
 
 Open http://localhost:5173/widgets and you'll see Doohickey, Gizmo and Sprocket. The frontend's dev
@@ -280,7 +283,8 @@ line to `EXPECTED_API_ROUTES`:
 Then:
 
 ```bash
-composer run test        # from backend/
+# from backend/
+composer run test
 ```
 
 ## 7. Lock it down

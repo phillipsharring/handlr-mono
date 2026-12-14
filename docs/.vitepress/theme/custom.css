@@ -1,0 +1,49 @@
+/* Vertical flow diagram: <div class="flow"><div class="flow-step">...</div>...</div> */
+.flow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 24px 0;
+}
+
+.flow-step {
+  width: 100%;
+  max-width: 320px;
+  padding: 10px 16px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  background: var(--vp-c-bg-soft);
+  text-align: center;
+  font-weight: 500;
+}
+
+.flow-step small {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+  color: var(--vp-c-text-2);
+}
+
+.flow-step + .flow-step {
+  position: relative;
+  margin-top: 28px;
+}
+
+.flow-step + .flow-step::before {
+  content: '↓';
+  position: absolute;
+  top: -26px;
+  left: 0;
+  right: 0;
+  color: var(--vp-c-text-3);
+  line-height: 24px;
+}
+
+.flow-step.flow-end {
+  border-color: var(--vp-c-brand-1);
+}
+
+/* A step that only runs in some cases. */
+.flow-step.flow-optional {
+  border-style: dashed;
+}

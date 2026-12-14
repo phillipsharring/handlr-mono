@@ -19,8 +19,11 @@ this user edit *this* row" are different questions.
 
 ```php
 $ctx->setUserId('user-uuid');
-$ctx->getUserId();          // ?string
-$ctx->isAuthenticated();    // bool
+// ?string
+$ctx->getUserId();
+
+// bool
+$ctx->isAuthenticated();
 ```
 
 It's populated by `SessionAuthPipe` and injected into policies and handlers by type.
@@ -39,9 +42,11 @@ Wire these into a junction so a family of routes shares them (see [Routing](./ro
 ```php
 $router->group('/api', [CorsPipe::class])
     ->through([StartSessionPipe::class, SessionAuthPipe::class])
-        ->junction('api.public')                          // knows the user, allows anon
+        // knows the user, allows anon
+        ->junction('api.public')
         ->through([RequireAuthPipe::class])
-            ->junction('api.authed')                      // logged-in only
+            // logged-in only
+            ->junction('api.authed')
         ->end()
     ->end()
 ->end();

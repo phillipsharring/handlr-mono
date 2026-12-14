@@ -27,7 +27,8 @@ composer run make:record WidgetRecord
 composer run make:table WidgetsTable
 composer run make:handler ListWidgetsHandler
 composer run make:pipe ListWidgets
-composer run make:scaffold CreateWidget      # Input + Handler + Pipe + Test in one go
+# Input + Handler + Pipe + Test in one go
+composer run make:scaffold CreateWidget
 composer run make:migration create_widgets_table
 composer run make:seed WidgetsSeeder
 ```
@@ -62,7 +63,11 @@ interface MakerInterface
     public function description(): string;
     public function arguments(): array;
     public function options(): array;
-    public function generate(InputInterface $input, string $stubsPath): array; // GeneratedFile[]
+    /** @return GeneratedFile[] */
+    public function generate(
+        InputInterface $input,
+        string $stubsPath,
+    ): array;
 }
 ```
 
@@ -75,9 +80,14 @@ Stubs live under `stubs/`.
 Driven by the `MigrationRunner`, wired as composer scripts:
 
 ```bash
-composer run migrate            # run the next batch of pending migrations (up 1)
-composer run migrate:rollback   # roll back the last batch
-composer run migrate:fresh      # drop everything and re-run from scratch
+# run the next batch of pending migrations (up 1)
+composer run migrate
+
+# roll back the last batch
+composer run migrate:rollback
+
+# drop everything and re-run from scratch
+composer run migrate:fresh
 ```
 
 Migration files are `{timestamp}_{desc}.php`. The runner tracks applied files in a
@@ -90,9 +100,14 @@ interleave with the app's in chronological order.
 Driven by the `Seeder`:
 
 ```bash
-composer run seed         # run seeders
-composer run seed:fresh   # truncate first, then seed
-composer run fresh        # migrate:fresh && seed:fresh — a clean rebuild
+# run seeders
+composer run seed
+
+# truncate first, then seed
+composer run seed:fresh
+
+# migrate:fresh && seed:fresh — a clean rebuild
+composer run fresh
 ```
 
 `Seeder::seed([TableClass => rows])` supports nested `_relations` for FK

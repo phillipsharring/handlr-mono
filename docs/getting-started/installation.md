@@ -60,8 +60,12 @@ use Handlr\Pipes\Pipe;
 
 final class PingPipe implements Pipe
 {
-    public function handle(Request $request, Response $response, array $args, callable $next): Response
-    {
+    public function handle(
+        Request $request,
+        Response $response,
+        array $args,
+        callable $next,
+    ): Response {
         return $response->withJson(['pong' => true]);
     }
 }
@@ -75,7 +79,8 @@ build a `Router` and `Kernel`, dispatch `Request::fromGlobals()`, send the respo
 
 ```bash
 npm install @phillipsharring/handlr-frontend
-npm install htmx.org handlebars sortablejs   # peer deps
+# peer deps
+npm install htmx.org handlebars sortablejs
 ```
 
 ```js
@@ -138,13 +143,19 @@ Everything is driven by composer/npm scripts — there is no `handlr` binary.
 ```bash
 # backend — create the schema, then serve the API
 cd backend
-composer run migrate       # run the next migration batch (composer run fresh = migrate:fresh + seed:fresh)
-composer run seed          # optional: two users to log in as, admin@example.com and user@example.com (password: password)
-composer run dev           # PHP server on http://localhost:8000
+# run the next migration batch (composer run fresh = migrate:fresh + seed:fresh)
+composer run migrate
+
+# optional: two users to log in as, admin@example.com and user@example.com (password: password)
+composer run seed
+
+# PHP server on http://localhost:8000
+composer run dev
 
 # frontend — dev server with live-baked pages (in a second terminal)
 cd frontend
-npm run dev                # Vite on http://localhost:5173, proxies /api to :8000
+# Vite on http://localhost:5173, proxies /api to :8000
+npm run dev
 ```
 
 The frontend dev server ([handlr-build](/frontend/build)'s Vite plugin) renders pages

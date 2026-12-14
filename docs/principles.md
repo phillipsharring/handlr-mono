@@ -34,9 +34,14 @@ what a route does, read its pipe list; to know what a pipe needs, read its const
 **Not this:** where did `Auth` and `cache()` come from, and what do they need?
 
 ```php
-public function handle(Request $req, Response $res, array $args, callable $next): Response
-{
-    $user = Auth::user();                // a facade: a global in disguise
+public function handle(
+    Request $req,
+    Response $res,
+    array $args,
+    callable $next,
+): Response {
+    // a facade: a global in disguise
+    $user = Auth::user();
     $lists = cache()->remember('lists', fn () => Checklist::all());
     // ...
 }
@@ -97,7 +102,10 @@ $tax = TaxRates::forState($input->state) * $input->subtotal;
 **This:** the handler asks for a `TaxRates`, and a test hands it a fake one.
 
 ```php
-public function __construct(private TaxRates $taxRates, private HandlerResult $result) {}
+public function __construct(
+    private TaxRates $taxRates,
+    private HandlerResult $result,
+) {}
 
 // in a test:
 $handler = new PriceOrderHandler(new FakeTaxRates(['NC' => 0.0475]), new HandlerResult());
@@ -114,7 +122,11 @@ More on this on the [Container](/backend/container) page.
 ```php
 interface Policy
 {
-    public function consult(AuthContext $actor, PolicyAction $action, object $resource): Decision;
+    public function consult(
+        AuthContext $actor,
+        PolicyAction $action,
+        object $resource,
+    ): Decision;
 }
 
 // Two policies, two different constructors, one interface:
@@ -126,7 +138,10 @@ final class ChecklistPolicy implements Policy
 
 final class EventPolicy implements Policy
 {
-    public function __construct(private Clock $clock, private Config $config) {}
+    public function __construct(
+        private Clock $clock,
+        private Config $config,
+    ) {}
     // ...
 }
 ```
@@ -196,11 +211,15 @@ affects. You jump between fewer files to understand one thing.
 The route is the one place for a request. Read it top to bottom and you know what runs:
 
 ```php
-$router->intoJunction('api.authed')                 // logged in, CSRF checked
+// logged in, CSRF checked
+$router->intoJunction('api.authed')
     ->group('/checklists/{id:uuid}')
-        ->resolves(ChecklistRecord::class)          // load the checklist (or 404)
-        ->patch('', [PatchUpdateChecklist::class])  // update it...
-            ->policy(ChecklistAction::Edit)         // ...if the policy says this user may edit it (or 403)
+        // load the checklist (or 404)
+        ->resolves(ChecklistRecord::class)
+        // update it...
+        ->patch('', [PatchUpdateChecklist::class])
+            // ...if the policy says this user may edit it (or 403)
+            ->policy(ChecklistAction::Edit)
     ->end();
 ```
 
@@ -255,8 +274,12 @@ constructor, gets built for every request, and the check only happens because th
 pipe remembered it.
 
 ```php
-public function handle(Request $req, Response $res, array $args, callable $next): Response
-{
+public function handle(
+    Request $req,
+    Response $res,
+    array $args,
+    callable $next,
+): Response {
     if (!$this->auth->isLoggedIn()) {
         return $res->withJson(['status' => 'error'], Response::HTTP_UNAUTHORIZED);
     }
@@ -301,10 +324,17 @@ $team = $request->get('currnet_team');
 ```php
 final class BindCurrentTeam implements Pipe
 {
-    public function __construct(private ContainerInterface $scope, private TeamsTable $teams) {}
+    public function __construct(
+        private ContainerInterface $scope,
+        private TeamsTable $teams,
+    ) {}
 
-    public function handle(Request $req, Response $res, array $args, callable $next): Response
-    {
+    public function handle(
+        Request $req,
+        Response $res,
+        array $args,
+        callable $next,
+    ): Response {
         $team = $this->teams->findById($args['team_id']);
         $this->scope->singleton(TeamRecord::class, $team);
         return $next($req, $res, $args);
@@ -334,11 +364,17 @@ anything. That sounds fussy, until you see what depends on it: a request's scope
 itself. When a strict piece like that is doing its job, you never notice it.
 
 ```php
-$container->singleton(Db::class, $db);       // registered on purpose
+// registered on purpose
+$container->singleton(Db::class, $db);
 
-$container->get(ChecklistsTable::class);     // works: nobody registered it, but get() builds one
-$container->has(Db::class);                  // true: registered above
-$container->has(ChecklistsTable::class);     // false: get() can build it, but nobody registered it
+// works: nobody registered it, but get() builds one
+$container->get(ChecklistsTable::class);
+
+// true: registered above
+$container->has(Db::class);
+
+// false: get() can build it, but nobody registered it
+$container->has(ChecklistsTable::class);
 ```
 
 What depends on it: each request gets a scope, holding this request's checklist.
@@ -374,8 +410,12 @@ receive, so on routes that use this pattern, "forgot the ownership check" can't 
 **Not this:** an IDOR bug. Any logged-in user can delete any checklist by changing the id.
 
 ```php
-public function handle(Request $req, Response $res, array $args, callable $next): Response
-{
+public function handle(
+    Request $req,
+    Response $res,
+    array $args,
+    callable $next,
+): Response {
     $checklist = $this->checklists->findById($args['id']);
     $this->checklists->delete($checklist);
     return $res->withJson($this->presenter->success('Checklist deleted.'));
@@ -411,8 +451,11 @@ final class ChecklistPolicy implements Policy
 {
     public function __construct(private ChecklistsQuery $query) {}
 
-    public function consult(AuthContext $user, PolicyAction $action, object $checklist): Decision
-    {
+    public function consult(
+        AuthContext $user,
+        PolicyAction $action,
+        object $checklist,
+    ): Decision {
         return match ($action) {
             ChecklistAction::Delete => $this->query->isOwnedBy($checklist->id, $user->getUserId())
                 ? Decision::grant()
@@ -429,7 +472,8 @@ And the pipe only ever sees a checklist the policy said yes to:
 final class DeleteDeleteChecklist implements Pipe
 {
     public function __construct(
-        private ChecklistRecord $checklist,   // loaded, and the policy said yes, before this pipe was built
+        // loaded, and the policy said yes, before this pipe was built
+        private ChecklistRecord $checklist,
         private ChecklistsTable $checklists,
         private Presenter $presenter,
     ) {}
@@ -460,9 +504,12 @@ in a service provider tells the framework how to do all three for one kind of re
 
 ```php
 $this->container->get(ResolutionRegistry::class)->for(
-    ChecklistRecord::class,   // resolve: this kind of record...
-    ChecklistsTable::class,   // ...loaded from this table
-    ChecklistPolicy::class,   // consult: this policy decides
+    // resolve: this kind of record...
+    ChecklistRecord::class,
+    // ...loaded from this table
+    ChecklistsTable::class,
+    // consult: this policy decides
+    ChecklistPolicy::class,
 );
 ```
 
@@ -498,7 +545,10 @@ final class ChecklistRules
 ```php
 final class ChecklistUnderItemLimit implements Invariant
 {
-    public function __construct(private ChecklistRecord $checklist, private ItemsQuery $items) {}
+    public function __construct(
+        private ChecklistRecord $checklist,
+        private ItemsQuery $items,
+    ) {}
 
     public function check(): ?Violation
     {
@@ -517,10 +567,12 @@ their own.
 
 ```php
 $router->intoJunction('api.authed')
-    ->group('/checklists/{id:uuid}', [new RequirePermissionPipe('checklists.edit')])  // permission: may they edit checklists at all?
+    // permission: may they edit checklists at all?
+    ->group('/checklists/{id:uuid}', [new RequirePermissionPipe('checklists.edit')])
         ->resolves(ChecklistRecord::class)
         ->patch('', [PatchUpdateChecklist::class])
-            ->policy(ChecklistAction::Edit)                                          // policy: may they edit this one?
+            // policy: may they edit this one?
+            ->policy(ChecklistAction::Edit)
     ->end();
 ```
 
@@ -738,7 +790,8 @@ And the app is the list of its providers. Turning a feature on or off is one lin
 'providers' => [
     App\Auth\AuthServiceProvider::class,
     App\Checklists\ChecklistsServiceProvider::class,
-    Handlr\Module\Ab\AbServiceProvider::class,       // the A/B testing module: same shape, installed as a package
+    // the A/B testing module: same shape, installed as a package
+    Handlr\Module\Ab\AbServiceProvider::class,
 ],
 ```
 
@@ -879,8 +932,10 @@ DB::table('checklists')->where('id', $id)->where('user_id', $uid)->count() > 0;
 ```php
 final class ChecklistsQuery extends Query
 {
-    public function isOwnedBy(string $checklistId, string $userId): bool
-    {
+    public function isOwnedBy(
+        string $checklistId,
+        string $userId,
+    ): bool {
         $sql = <<<'SQL'
             SELECT 1
             FROM   `checklists`
@@ -908,7 +963,8 @@ foreach ($checklists as $checklist) {
 **This:** one query, and you can see it, because it's in your query class.
 
 ```php
-$counts = $this->items->countsFor($checklistIds);   // SELECT checklist_id, COUNT(*) ... GROUP BY checklist_id
+// SELECT checklist_id, COUNT(*) ... GROUP BY checklist_id
+$counts = $this->items->countsFor($checklistIds);
 ```
 
 **Other databases are mostly up to your queries.** The framework writes only simple SQL
