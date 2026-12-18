@@ -38,7 +38,7 @@ class PostSignup implements Pipe
         if (!$result?->success) {
             $message = $result?->errors[0] ?? 'Could not create account.';
             return $response->withStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
-                ->withJson($this->presenter->invariantError($message));
+                ->withJson($this->presenter->error($message));
         }
 
         return $response->withStatus(Response::HTTP_OK)

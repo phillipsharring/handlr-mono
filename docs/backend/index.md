@@ -12,8 +12,8 @@ a hidden global.
 
 ## The core abstractions
 
-- **Pipe** — onion middleware that sees `Request`/`Response`. Auth, validation, CORS,
-  CSRF, resolution. Short-circuits by returning a `Response` instead of calling `$next`.
+- **Pipe** — onion middleware that sees `Request`/`Response`. Login, permissions, validation, CORS,
+  CSRF, loading records. Short-circuits by returning a `Response` instead of calling `$next`.
 - **Handler** — pure business logic. Receives a typed `HandlerInput`, returns a
   `HandlerResult`. No HTTP awareness — the same handler serves an HTTP request *and* an
   event dispatch.
@@ -37,7 +37,7 @@ Below the pipe layer, everything is Handler/HandlerInput.
 Two ideas hold it together:
 
 - **Laziness** — route pipes and the handler are deferred, constructed only when the
-  chain reaches them. An auth or policy short-circuit means the handler never exists.
+  chain reaches them. A login or policy short-circuit means the handler never exists.
 - **Scope binding** — each request gets a throwaway child container. A pipe can bind a
   value into it (a resolved record); a downstream handler receives that value by type
   hint. No request bag, no string keys.
@@ -51,11 +51,13 @@ Read [Core Concepts](./concepts) for the full flow.
 | [Core Concepts](./concepts) | Pipe / Handler / Input / Result, the lifecycle, laziness |
 | [Container](./container) | DI and the request scope |
 | [Routing & Junctions](./routing) | routes, groups, junctions, resolve/policy binding |
-| [Authorization](./authorization) | resolve → consult → bind: policies, resolution, invariants |
+| [Authentication](./authentication) | who the current user is: sessions, login, `CurrentUser` |
+| [Authorization](./authorization) | what they may do: permissions, and per-record policies |
+| [Preconditions](./preconditions) | rules that hold no matter who's asking |
 | [Validation](./validation) | the rule/sanitizer engine |
-| [Database](./database) | `Table`, `Record`, `Db`, `Query`, migrations |
+| [Database](./database) | `Table`, `Record`, `Db`, `Query` |
+| [Migrations & Seeders](./migrations) | creating tables and loading starter data |
 | [API Responses](./api-responses) | the JSON envelope (Presenter) |
-| [Auth](./auth) | session auth + coarse permissions |
 | [Events & Listeners](./events) | the synchronous event bus |
 | [Service Providers](./service-providers) | how features register themselves |
 | [CLI & Makers](./cli) | `composer run make:*`, `migrate`, `seed` |

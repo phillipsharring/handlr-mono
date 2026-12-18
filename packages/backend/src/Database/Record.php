@@ -10,10 +10,12 @@ use JsonSerializable;
 use Ramsey\Uuid\Uuid;
 
 /**
- * Abstract base class for database record objects (Active Record pattern).
+ * Abstract base class for database record objects: one row's data.
  *
+ * Not Active Record: a Record never loads or saves itself. Its Table does the
+ * database work (findById, insert, update, delete) and hands Records back.
  * Extend this class to create record objects that map to database rows.
- * Records support automatic UUID generation, type casting, computed columns,
+ * Records support automatic UUID generation, type casting, read-only columns,
  * and seamless JSON serialization.
  *
  * ## Basic usage
@@ -107,22 +109,26 @@ use Ramsey\Uuid\Uuid;
  * // Table class automatically converts to/from BINARY(16) for storage
  * ```
  *
- * ## Computed columns
+ * ## Read-only columns
  *
- * Computed columns are included in `toArray()` output but excluded from
- * database inserts/updates. Use for derived or joined data:
+ * Values a query adds that aren't columns on the table, like
+ * `COUNT(items.id) AS item_count`. They read like any column and appear in
+ * `toArray()`, but inserts and updates leave them out. Nothing is calculated
+ * in PHP: the value is whatever the query selected.
  *
  * ```php
  * /**
- *  * @property string $first_name
- *  * @property string $last_name
- *  * @property string|null $full_name
+ *  * @property string $name
+ *  * @property int|null $item_count
  *  * /
- * class UserRecord extends Record
+ * class ChecklistRecord extends Record
  * {
- *     protected array $computed = ['full_name'];
+ *     protected array $readOnly = ['item_count'];
  * }
  * ```
+ *
+ * For a value worked out in PHP, write a method (`fullName()`), and override
+ * `toArray()` if the API should include it.
  *
  * ## Array and property access
  *
@@ -189,11 +195,12 @@ abstract class Record implements JsonSerializable, ArrayAccess
     protected array $casts = [];
 
     /**
-     * Columns that are computed/virtual and should NOT be persisted to the database.
+     * Read-only columns: values a query adds (e.g. `COUNT(...) AS item_count`).
+     * Readable like any column, never written by insert() or update().
      *
      * @var string[]
      */
-    protected array $computed = [];
+    protected array $readOnly = [];
 
     /**
      * Check if this record uses UUIDs for the primary key.
@@ -230,13 +237,13 @@ abstract class Record implements JsonSerializable, ArrayAccess
     }
 
     /**
-     * Get the list of computed columns.
+     * Columns that are read but never written.
      *
      * @return string[]
      */
-    public function computedColumns(): array
+    public function readOnlyColumns(): array
     {
-        return $this->computed;
+        return $this->readOnly;
     }
 
     /**
@@ -393,7 +400,7 @@ abstract class Record implements JsonSerializable, ArrayAccess
      *
      * Works directly from $data, bypassing toArray() so subclasses can
      * customize toArray() for API responses without affecting persistence.
-     * Excludes computed columns that should not be saved to the database.
+     * Excludes read-only columns, which aren't columns on the table.
      *
      * @return array<string, mixed>
      */
@@ -401,7 +408,7 @@ abstract class Record implements JsonSerializable, ArrayAccess
     {
         $data = [$this->primaryKey() => $this->id] + $this->data;
 
-        foreach ($this->computedColumns() as $col) {
+        foreach ($this->readOnlyColumns() as $col) {
             unset($data[$col]);
         }
 

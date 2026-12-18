@@ -1,5 +1,14 @@
 # The Container & Request Scope
 
+A **dependency injection container** builds your objects for you. A class lists what it
+needs in its constructor; the container creates those things (and whatever *they* need)
+and passes them in.
+
+You'll need one as soon as a handler needs a table that needs a database connection.
+Without a container, every one of those `new` calls is yours to write, in the right
+order, everywhere. You talk to the container directly only to tell it what it can't
+work out alone, like which class to use for an interface.
+
 Handlr's container is a small autowiring DI container. It has the usual
 registration methods, reflection-based constructor injection, and one feature that
 the rest of the framework leans on hard: **request scopes**.
@@ -37,9 +46,9 @@ parameter from the container, recursively. Rules:
 - A **circular dependency** guard throws rather than looping.
 - Resolving `Container::class` / `ContainerInterface::class` returns the container itself.
 
-Two convention hooks exist beyond the constructor: a setter `inject(...)` (used only
-when the constructor has no required container params) and a no-arg `init()`
-post-construction hook.
+Dependencies come in through the constructor, and only there. There's no setter
+injection and no `init()` hook that runs because of its name: if a class needs setup,
+it does it in its constructor, where anyone reading the class will look first.
 
 ## `has()` is deliberately strict
 
@@ -100,7 +109,7 @@ final class BindCurrentTeam implements Pipe
 ```
 
 In practice you rarely write scope plumbing yourself — the
-[`ResolvePipe`](./authorization) does exactly this to deliver a resolved, authorized
+[`LoadRecordPipe`](./authorization) does exactly this to deliver a resolved, authorized
 record to a handler. But the mechanism is general: any pipe can bind a
 request-lifetime instance, and any downstream constructor can receive it by type
 hint, with no service-locator lookup and no leakage across requests.
@@ -112,10 +121,10 @@ out by string key in the handler — is stringly-typed and easy to forget. Scope
 binding keeps it **typed**: the handler declares `ChecklistRecord $checklist` in its
 constructor, and either the framework provides it or construction fails loudly. It
 also composes with laziness — because the handler is `defer()`'d, a pipe that
-short-circuits (auth/policy denial) means the handler, and its demand for the bound
+short-circuits (a login or policy denial) means the handler, and its demand for the bound
 record, never materialize.
 
 ## See also
 
 - [Core Concepts](./concepts) — the lifecycle and lazy pipe resolution.
-- [Authorization](./authorization) — the `ResolvePipe` that binds records into the scope.
+- [Authorization](./authorization) — the `LoadRecordPipe` that binds records into the scope.

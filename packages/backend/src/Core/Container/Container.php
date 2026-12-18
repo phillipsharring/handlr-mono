@@ -46,24 +46,6 @@ use ReflectionUnionType;
  *     $container->alias('db', DbConnection::class);
  *     $db = $container->get('db'); // Same as get(DbConnection::class)
  *
- * INJECTION METHODS:
- * The container supports two special methods on classes:
- *
- * @example inject() - Alternative to constructor injection:
- *     class MyHandler {
- *         private UserService $users;
- *         public function inject(UserService $users): void {
- *             $this->users = $users;
- *         }
- *     }
- *
- * @example init() - Called after all injection is complete:
- *     class MyService {
- *         public function init(): void {
- *             // Setup logic after dependencies are injected
- *         }
- *     }
- *
  * RESOLVING THE CONTAINER ITSELF:
  * @example Inject the container (use sparingly):
  *     class ServiceLocator {
@@ -72,12 +54,6 @@ use ReflectionUnionType;
  */
 class Container implements ContainerInterface
 {
-    /** @var string Method name for post-injection initialization */
-    public const INIT_METHOD   = 'init';
-
-    /** @var string Method name for setter-style dependency injection */
-    public const INJECT_METHOD = 'inject';
-
     /** @var array<string, string> Interface/abstract to concrete class bindings */
     private array $bindings = [];
 
@@ -388,9 +364,8 @@ class Container implements ContainerInterface
     /**
      * Uses Reflection to inspect the class, resolve its constructor dependencies,
      * and instantiate it. Delegates parameter resolution to `resolveParameter()`
-     * and handles both built-in and class-based types. If no required parameters
-     * exist or injection is explicitly defined, it may fall back to calling
-     * `inject()` after instantiation.
+     * and handles both built-in and class-based types. Dependencies come in
+     * through the constructor only: no setter injection, no hooks called by name.
      *
      * @param string $class The fully qualified class name to resolve.
      * @return object The resolved instance of the class.
@@ -404,26 +379,21 @@ class Container implements ContainerInterface
 
         $constructor = $reflector->getConstructor();
 
-        // no constructor, instantiate and maybe inject
+        // no constructor: nothing to inject
         if (!$constructor) {
-            return $this->tryInject($class, $reflector);
+            return new $class();
         }
 
         $parameters = $constructor->getParameters();
 
-        // constructor has parameters, try to resolve them
+        // dependencies come in through the constructor, and only there
         try {
             $dependencies = array_map([$this, 'resolveParameter'], $parameters);
-            // this is what makes the instance using the constructor
-            $instance = $reflector->newInstanceArgs($dependencies);
-
-            // if instantiation worked, optionally call inject()
-            return $this->maybeCallInject($instance, $reflector);
+            return $reflector->newInstanceArgs($dependencies);
         } catch (ContainerException | ReflectionException $e) {
-            // constructor parameters could not be resolved, fall back to inject
-            // but only if all parameters are optional
+            // every parameter is optional: build it with its defaults
             if ($this->hasOnlyOptionalParameters($parameters)) {
-                return $this->tryInject($class, $reflector);
+                return new $class();
             }
 
             throw $e;
@@ -431,7 +401,7 @@ class Container implements ContainerInterface
     }
 
     /**
-     * Resolves the value for a constructor or injection parameter.
+     * Resolves the value for a constructor parameter.
      * - Built-in types with default values are returned directly.
      * - Class-based types are resolved from the container.
      * - Union types with a default are allowed.
@@ -483,9 +453,8 @@ class Container implements ContainerInterface
     }
 
     /**
-     * Checks if all parameters in the given array are optional.
-     * This is used to determine if we can safely call `inject()` when
-     * constructor parameters could not be resolved.
+     * Checks if all parameters in the given array are optional, so the class can
+     * be built with its defaults when a parameter can't be resolved.
      *
      * @param ReflectionParameter[] $parameters The parameters to check.
      * @return bool True if all parameters are optional, false otherwise.
@@ -547,90 +516,6 @@ class Container implements ContainerInterface
         if (!$reflector->isInstantiable()) {
             throw new ContainerException("Cannot instantiate {$reflector->getName()}");
         }
-    }
-
-    /**
-     * Attempts to instantiate a class without invoking its constructor,
-     * and then injects dependencies using the `inject()` method if it exists.
-     *
-     * This is used in two cases:
-     * 1. When the class has no constructor.
-     * 2. When constructor parameters could not be resolved, but all are optional
-     *    and the class defines an `inject()` method for dependency injection.
-     *
-     * The method enforces the injection convention: if `inject()` is defined,
-     * the constructor must not require container-resolvable parameters.
-     *
-     * @param string $class The fully qualified class name to instantiate.
-     * @param ReflectionClass $reflector A reflection of the class.
-     * @return object The instantiated and optionally injected object.
-     * @throws ContainerException|ReflectionException If the injection convention is violated.
-     */
-    private function tryInject(string $class, ReflectionClass $reflector): object
-    {
-        $instance = $this->instantiateWithoutConstructor($class);
-        return $this->maybeCallInject($instance, $reflector);
-    }
-
-    /**
-     * Optionally calls the `inject()` method on a class after it has been instantiated.
-     * Validates that the class adheres to the auto-injection convention (i.e.,
-     * constructor must not expect container-resolved dependencies).
-     *
-     * @param object $instance The instance to inject dependencies into.
-     * @param ReflectionClass $reflector The reflection of the class.
-     * @return object The instance after dependency injection (if applicable).
-     * @throws ContainerException|ReflectionException If the constructor violates injection rules.
-     */
-    private function maybeCallInject(object $instance, ReflectionClass $reflector): object
-    {
-        if ($reflector->hasMethod(self::INJECT_METHOD)) {
-            // Safe to inject
-            $method = $reflector->getMethod(self::INJECT_METHOD);
-            $dependencies = array_map([$this, 'resolveParameter'], $method->getParameters());
-            $method->invokeArgs($instance, $dependencies);
-        }
-
-        $this->maybeCallInit($instance, $reflector);
-
-        return $instance;
-    }
-
-    /**
-     * Optionally calls a public `init()` method on the instance
-     * if it exists and has no parameters after all dependencies
-     * have been resolved and injected.
-     *
-     * The `init()` method is intended for lightweight setup that does not
-     * require container-managed dependencies.
-     * @throws ReflectionException
-     */
-    private function maybeCallInit(object $instance, ReflectionClass $reflector): void
-    {
-        if (!$reflector->hasMethod(self::INIT_METHOD)) {
-            return;
-        }
-
-        $method = $reflector->getMethod(self::INIT_METHOD);
-
-        // Only call public init() methods that have no parameters
-        if (!$method->isPublic() || $method->getNumberOfRequiredParameters() > 0) {
-            return;
-        }
-
-        $method->invoke($instance);
-    }
-
-    /**
-     * Used when a class does not have a constructor. It simply creates a new
-     * instance of the class without any additional logic.
-     *
-     * @param string $class The fully qualified class name to instantiate.
-     * @return object A new instance of the class.
-     */
-    private function instantiateWithoutConstructor(string $class): object
-    {
-        return new $class();
     }
 
     /**

@@ -40,7 +40,7 @@ it('findById converts UUID, queries DB, and rehydrates record', function () {
 
     $rec = $table->findById($uuid);
 
-    expect($rec)->toBeInstanceOf(DummyRecord::class);
+    expect($rec)->toBeInstanceOf(SampleRecord::class);
     expect($rec->id)->toBe($uuid);
 });
 
@@ -77,7 +77,7 @@ it('findById converts additional uuidColumns (e.g. user_id) from binary to strin
 });
 
 it('constructing a Record directly stores uuidColumns verbatim (decode is the Table\'s job)', function () {
-    $rec = new UuidColsDummyRecord(['id' => 'the-id', 'user_id' => 'VERBATIM_NOT_DECODED']);
+    $rec = new UuidColsSampleRecord(['id' => 'the-id', 'user_id' => 'VERBATIM_NOT_DECODED']);
 
     expect($rec->user_id)->toBe('VERBATIM_NOT_DECODED'); // no binToUuid in the Record anymore
 });
@@ -126,7 +126,7 @@ it('findWhere returns hydrated records', function () {
     $rows = $table->findWhere();
 
     expect($rows)->toHaveCount(2);
-    expect($rows[0])->toBeInstanceOf(DummyRecord::class);
+    expect($rows[0])->toBeInstanceOf(SampleRecord::class);
     expect($rows[1]->id)->toBe(2);
 });
 
@@ -164,7 +164,7 @@ it('insert sets auto-increment id on record', function () {
 
     $table = new TestTable($db);
 
-    $rec = new DummyRecord(['name' => 'x'], false);
+    $rec = new SampleRecord(['name' => 'x'], false);
 
     $out = $table->insert($rec);
 
@@ -188,7 +188,7 @@ it('insert preserves UUID id for UUID records', function () {
     $table = new TestTable($db);
 
     $uuid = '00000000-0000-0000-0000-000000000999';
-    $rec = new DummyRecord(['id' => $uuid], true);
+    $rec = new SampleRecord(['id' => $uuid], true);
 
     $out = $table->insert($rec);
 
@@ -250,8 +250,8 @@ it('insertMany calls db->execute with expected SQL and values (UUID case)', func
 
     $table = new TestTable($db);
 
-    $r1 = new DummyRecord(['id' => $uuid1, 'name' => 'a'], true);
-    $r2 = new DummyRecord(['id' => $uuid2, 'name' => 'b'], true);
+    $r1 = new SampleRecord(['id' => $uuid1, 'name' => 'a'], true);
+    $r2 = new SampleRecord(['id' => $uuid2, 'name' => 'b'], true);
 
     $out = $table->insertMany([$r1, $r2]);
 
@@ -268,7 +268,7 @@ it('insertMany calls db->execute with expected SQL and values (UUID case)', func
  * These classes live in the test file to keep tests self-contained.
  */
 
-class DummyRecord extends Record
+class SampleRecord extends Record
 {
     public int|string|null $id;
     protected array $data;
@@ -307,7 +307,7 @@ class DummyRecord extends Record
 class TestTable extends Table
 {
     protected string $tableName = 'test_table';
-    protected string $recordClass = DummyRecord::class;
+    protected string $recordClass = SampleRecord::class;
 
     public function __construct(DbInterface $db)
     {
@@ -315,7 +315,7 @@ class TestTable extends Table
     }
 }
 
-class UuidDummyRecord extends DummyRecord
+class UuidSampleRecord extends SampleRecord
 {
     public function __construct(array $data = [])
     {
@@ -325,10 +325,10 @@ class UuidDummyRecord extends DummyRecord
 
 class UuidTestTable extends TestTable
 {
-    protected string $recordClass = UuidDummyRecord::class;
+    protected string $recordClass = UuidSampleRecord::class;
 }
 
-class UuidColsDummyRecord extends DummyRecord
+class UuidColsSampleRecord extends SampleRecord
 {
     public function __construct(array $data = [])
     {
@@ -343,5 +343,5 @@ class UuidColsDummyRecord extends DummyRecord
 
 class UuidColsTestTable extends TestTable
 {
-    protected string $recordClass = UuidColsDummyRecord::class;
+    protected string $recordClass = UuidColsSampleRecord::class;
 }

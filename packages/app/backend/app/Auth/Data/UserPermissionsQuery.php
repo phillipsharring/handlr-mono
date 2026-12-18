@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Auth\Data;
 
-use Handlr\Auth\PermissionsProviderInterface;
+use Handlr\Permissions\PermissionsProviderInterface;
 use Handlr\Database\Query;
 
 class UserPermissionsQuery extends Query implements PermissionsProviderInterface

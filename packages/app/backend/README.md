@@ -49,14 +49,27 @@ composer run dev
 Starts PHP's built-in server at `http://localhost:8000`.
 
 ### Database
+Run these from this `backend/` folder.
+
 ```bash
-composer run migrate          # Run next pending migration
-composer run migrate:fresh    # Drop all tables and re-run all migrations
-composer run migrate:rollback # Roll back the last migration
-composer run seed             # Run seeders
-composer run seed:fresh       # Truncate seeded tables and re-seed
-composer run fresh            # migrate:fresh + seed:fresh
+# run every pending migration
+composer run migrate
+
+# drop every table and run all the migrations again (development only)
+composer run migrate:fresh
+
+# run the seeders
+composer run seed
+
+# empty the seeded tables, then seed them again
+composer run seed:fresh
+
+# migrate:fresh, then seed:fresh
+composer run fresh
 ```
+
+Migrations only go forward; there's no rollback. To change a table that has shipped,
+write a new migration.
 
 ### Code Generation
 ```bash

@@ -20,9 +20,4 @@ class Migration_20250826001000_CreateRolesTable extends BaseMigration
         SQL;
         $this->exec($sql);
     }
-
-    public function down(): void
-    {
-        $this->exec('DROP TABLE IF EXISTS `roles`;');
-    }
 }

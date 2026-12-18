@@ -4,7 +4,7 @@
 - **Date:** 2026-08-09
 - **Deciders:** Phillip Harrington (with Claude)
 - **Relates to:** `0004-policy-invariant-resolution-layer.md` (the authz layer this
-  feeds — `AuthContext` is populated the same way regardless of transport).
+  feeds — `CurrentUser` is populated the same way regardless of transport).
   Supersedes the native-auth mechanism proposed in **reuselists**
   `docs/adr/0003-native-ios-client.md` (opaque bearer tokens + a tokens table);
   see _Rejected alternatives_.
@@ -17,14 +17,14 @@ Handlr authenticates a request in one indivisible lump. `StartSessionPipe` calls
 `session_start()`, and PHP silently does three things:
 
 1. **X → token** — reads the session id from the `PHPSESSID` cookie.
-2. **token → identity** — loads the `$_SESSION` row; `SessionAuthPipe` copies
-   `user_id` into `AuthContext`.
+2. **token → identity** — loads the `$_SESSION` row; `LoadCurrentUserPipe` copies
+   `user_id` into `CurrentUser`.
 3. **token → X** — emits `Set-Cookie` on the response. The app never touches it.
 
-Everything downstream (`RequireAuthPipe`, the policy/invariant layer from ADR 0004,
-handlers) reads only `AuthContext`. Confirmed against reuselists: the sole
+Everything downstream (`RequireLoginPipe`, the policy/invariant layer from ADR 0004,
+handlers) reads only `CurrentUser`. Confirmed against reuselists: the sole
 app-level payload in `$_SESSION` is `user_id`. The session is **upstream** of
-`AuthContext`, not underneath it — one pipe is the only wire between them.
+`CurrentUser`, not underneath it — one pipe is the only wire between them.
 
 Two facts create the pressure:
 
@@ -61,8 +61,8 @@ the only thing to abstract.
 ### 1. Keep PHP sessions as the one engine
 
 Server-side session handling stays exactly as-is: `DatabaseSessionDriver`,
-serialization, storage, gc — all reused. `SessionAuthPipe` remains the single
-populator of `AuthContext`. No second backend, no tokens table.
+serialization, storage, gc — all reused. `LoadCurrentUserPipe` remains the single
+populator of `CurrentUser`. No second backend, no tokens table.
 
 ### 2. A symmetric `SessionTransport` seam
 

@@ -27,9 +27,4 @@ class Migration_20250826008500_CreateEmailVerificationTokensTable extends BaseMi
         SQL;
         $this->db->execute($sql);
     }
-
-    public function down(): void
-    {
-        $this->db->execute("DROP TABLE IF EXISTS `email_verification_tokens`;");
-    }
 }

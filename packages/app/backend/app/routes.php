@@ -35,10 +35,10 @@
 
 use App\Auth\CheckBlockedPipe;
 use App\Auth\RememberMePipe;
-use Handlr\Auth\Pipes\RequireAuthPipe;
-use Handlr\Auth\Pipes\RequirePermissionPipe;
-use Handlr\Auth\Pipes\SessionAuthPipe;
-use Handlr\Auth\Pipes\StartSessionPipe;
+use Handlr\Authentication\Pipes\RequireLoginPipe;
+use Handlr\Permissions\Pipes\RequirePermissionPipe;
+use Handlr\Authentication\Pipes\LoadCurrentUserPipe;
+use Handlr\Session\StartSessionPipe;
 use Handlr\Core\Routes\Router;
 use Handlr\Csrf\CorsPipe;
 use Handlr\Csrf\EnsureCsrfTokenPipe;
@@ -71,7 +71,7 @@ $router->group('/api', [CorsPipe::class, VerifyOriginPipe::class])
     ->through([
         StartSessionPipe::class,
         RememberMePipe::class,
-        SessionAuthPipe::class,
+        LoadCurrentUserPipe::class,
         CheckBlockedPipe::class,
         EnsureCsrfTokenPipe::class,
         VerifyCsrfTokenPipe::class,
@@ -80,7 +80,7 @@ $router->group('/api', [CorsPipe::class, VerifyOriginPipe::class])
 
         // ── Authenticated routes ──
         // Junction: api.authed — providers attach profile/etc. here.
-        ->through([RequireAuthPipe::class])
+        ->through([RequireLoginPipe::class])
             ->junction('api.authed')
 
             // ── Admin-gated routes ──

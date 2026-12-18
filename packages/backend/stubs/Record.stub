@@ -7,10 +7,13 @@ namespace {{namespace}};
 use Handlr\Database\Record;
 
 /**
- * Record class for database row representation.
+ * One row of data. Its Table loads and saves it; it never saves itself.
  *
- * Define public properties for each database column. The Record base class
- * handles UUID generation, type casting, and JSON serialization.
+ * List each column as an @property line, never as a real public property: the
+ * column values live in the base class's $data, and a real property would hide
+ * them (reading it throws, and writes to it never reach update()).
+ *
+ * @property string $name
  *
  * @see \Handlr\Database\Record for full documentation
  */
@@ -21,11 +24,6 @@ class {{className}} extends Record
      * Set to false for auto-increment integer IDs.
      */
     protected bool $useUuid = {{useUuid}};
-
-    // Define your columns as public properties:
-    // public string $name;
-    // public string $email;
-    // public ?string $bio = null;
 
     /**
      * Type casting definitions.
@@ -52,13 +50,12 @@ class {{className}} extends Record
     ];
 
     /**
-     * Computed columns excluded from database persistence.
-     * Included in toArray() for API responses but not saved.
+     * Read-only columns: values a query adds, like COUNT(...) AS item_count.
+     * Readable and in toArray(), but never written by insert() or update().
      *
      * @var string[]
      */
-    protected array $computed = [
-        // 'full_name',
-        // 'comment_count',
+    protected array $readOnly = [
+        // 'item_count',
     ];
 }

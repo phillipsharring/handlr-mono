@@ -1,7 +1,11 @@
 # Service Providers
 
-A **service provider** is how a feature registers itself with the framework: its
-bindings, routes, events, migrations, and config defaults, all in one class. Providers
+A **service provider** is the one place a feature tells the app about itself (the
+term comes from Laravel). Without one, adding a feature means editing four shared
+files; with one, it's one line in `app/config.php`.
+
+In Handlr, a provider holds a feature's bindings, routes, events, migrations, and
+config defaults, all in one class. Providers
 are what make a feature (or a whole [module](/modules/)) self-contained — add the
 provider, and everything wires up.
 
@@ -22,10 +26,10 @@ final class ChecklistsServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Runtime wiring. All providers have registered by now, so resolving is safe.
-        $this->container->get(ResolutionRegistry::class)->for(
+        $this->container->get(RecordRegistry::class)->for(
             ChecklistRecord::class,
-            ChecklistsTable::class,
-            ChecklistPolicy::class,
+            table: ChecklistsTable::class,
+            policy: ChecklistPolicy::class,
         );
     }
 
@@ -67,7 +71,7 @@ final class ChecklistsServiceProvider extends ServiceProvider
 `routes()` receives the `Router`. The host app declares the cross-cutting pipe stacks
 once (in `app/routes.php`) as named [junctions](./routing#junctions); a provider slots
 its routes into one with `intoJunction()`, inheriting the prefix and pipe stack
-without redeclaring CORS/session/CSRF/auth. This is the seam that lets a provider ship
+without redeclaring CORS, session, CSRF and login. This is the seam that lets a provider ship
 routes it couldn't otherwise wire.
 
 ## Load order

@@ -6,7 +6,7 @@ namespace App\Auth\EmailVerification;
 
 use App\Auth\Signup\Domain\Events\UserSignedUpEvent;
 use Handlr\Api\Presenter;
-use Handlr\Auth\AuthContext;
+use Handlr\Authentication\CurrentUser;
 use Handlr\Core\EventManager;
 use Handlr\Core\Request;
 use Handlr\Core\Response;
@@ -15,14 +15,14 @@ use Handlr\Pipes\Pipe;
 class PostResendVerification implements Pipe
 {
     public function __construct(
-        private readonly AuthContext $authContext,
+        private readonly CurrentUser $currentUser,
         private readonly EventManager $eventManager,
         private readonly Presenter $presenter,
     ) {}
 
     public function handle(Request $request, Response $response, array $args, callable $next): Response
     {
-        $userId = $this->authContext->getUserId();
+        $userId = $this->currentUser->getUserId();
 
         // Reuse the same event — the listener checks if already verified
         $this->eventManager->dispatch('user.signed_up', new UserSignedUpEvent([

@@ -41,7 +41,7 @@ class {{className}} implements Pipe
         // $result = $this->handler->handle($input);
         // if (!$result->success) {
         //     return $response->withStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
-        //         ->withJson($this->presenter->invariantError($result->errors[0] ?? 'Operation failed.'));
+        //         ->withJson($this->presenter->error($result->errors[0] ?? 'Operation failed.'));
         // }
 
         // Return response:

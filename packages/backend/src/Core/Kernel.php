@@ -13,14 +13,15 @@ use Handlr\Log\Logger;
 use Handlr\Mail\Mailer;
 use Handlr\Pipes\ErrorPipe;
 use Handlr\Pipes\LogPipe;
-use Handlr\Resolution\ResolutionRegistry;
-use Handlr\Resolution\Resolver;
-use Handlr\Resolution\TableResolver;
+use Handlr\RecordLoading\RecordRegistry;
+use Handlr\RecordLoading\RecordLoader;
+use Handlr\RecordLoading\TableRecordLoader;
 use Handlr\Session\CookieTransport;
 use Handlr\Session\DatabaseSessionDriver;
 use Handlr\Session\Session;
 use Handlr\Session\SessionInterface;
 use Handlr\Session\SessionTransport;
+use SessionHandlerInterface;
 
 /**
  * Application kernel that bootstraps and wires together core services.
@@ -147,17 +148,17 @@ final class Kernel
         $this->registerDatabase();
         $this->registerSession();
         $this->registerMailer();
-        $this->registerResolution();
+        $this->registerRecordLoading();
     }
 
     /**
      * Register the resolution registry (populated by providers) and the default
-     * Resolver used by the route ResolvePipe.
+     * RecordLoader used by the route LoadRecordPipe.
      */
-    private function registerResolution(): void
+    private function registerRecordLoading(): void
     {
-        $this->container->singleton(ResolutionRegistry::class, new ResolutionRegistry());
-        $this->container->bind(Resolver::class, TableResolver::class);
+        $this->container->singleton(RecordRegistry::class, new RecordRegistry());
+        $this->container->bind(RecordLoader::class, TableRecordLoader::class);
     }
 
     /**
@@ -181,14 +182,25 @@ final class Kernel
     }
 
     /**
-     * Register the session singleton with database-backed storage.
+     * Register the session singleton.
+     *
+     * Session data is stored by a SessionHandlerInterface. The default is
+     * DatabaseSessionDriver (the `sessions` table). To store sessions somewhere
+     * else (files, Redis, ...), register your own SessionHandlerInterface in the
+     * app's bootstrap or a provider's register(); the Kernel uses it instead.
+     * An app that registers a whole SessionInterface keeps that too.
      */
     private function registerSession(): void
     {
-        $db = $this->container->singleton(Db::class);
-        $sessionHandler = new DatabaseSessionDriver($db);
-        $session = new Session($sessionHandler);
-        $this->container->singleton(SessionInterface::class, $session);
+        if ($this->container->has(SessionInterface::class)) {
+            return;
+        }
+
+        $handler = $this->container->has(SessionHandlerInterface::class)
+            ? $this->container->get(SessionHandlerInterface::class)
+            : new DatabaseSessionDriver($this->container->singleton(Db::class));
+
+        $this->container->singleton(SessionInterface::class, new Session($handler));
     }
 
     /**

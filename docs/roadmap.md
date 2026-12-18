@@ -6,11 +6,19 @@ dates. Priorities shift as real apps surface real needs.
 
 ## Recently shipped
 
-- **Object-level authorization.** Policies, resolution, and invariants — routes declare
-  the record they operate on and the policy that guards it, and the framework resolves,
-  authorizes, and binds it before the handler runs. See [Authorization](/backend/authorization).
-- **Group-level `resolves()` / `policy()`.** Declare an object-scoped route tree's
-  resolve + policy once for the whole group instead of on every route.
+- **Clearer names, top to bottom (0.21).** Authentication and authorization have their own
+  namespaces and pages, nothing is called just "Auth", routes `loads()` a record instead
+  of "resolving" it, and invariants are now preconditions. Every rename is in the
+  CHANGELOG with an upgrade note.
+- **Plain HTMX works out of the box.** Return a rendered PHP view and HTMX swaps it in,
+  alongside the JSON + client-side-templates approach, element by element. See
+  [Views](/backend/views).
+- **Object-level authorization.** Policies and record loading (plus preconditions, for
+  rules that don't depend on the user): routes declare the record they operate on and
+  the policy that guards it, and the framework loads, authorizes, and binds it before
+  the handler runs. See [Authorization](/backend/authorization).
+- **Group-level `loads()` / `policy()`.** Declare an object-scoped route tree's
+  loads + policy once for the whole group instead of on every route.
 - **Declarative frontend behavior.** Handle form responses and small click behaviors with
   `data-*` attributes instead of hand-written scripts. See [Declarative Behavior](/frontend/declarative).
 - **Request identity.** Every request carries a correlation id (in logs and an
@@ -41,8 +49,11 @@ dates. Priorities shift as real apps surface real needs.
   queries for your engine. Planned: extract the small built-in SQL into per-engine dialect
   classes so the trivial part is a drop-in too. (Still not a query builder — see
   [Principles](/principles#what-we-deliberately-leave-out).)
-- **Straight-HTMX as a first-class path.** Server-rendered fragments, scaffolded and
-  documented end to end, alongside the default API + client-side-templates approach.
+- **Makers for plain HTMX.** Server-rendered views already work (see [Views](/backend/views)).
+  Still to come: a maker that scaffolds a route returning a view, and a worked example.
+- **Examples, start to finish.** A section of the docs with a few complete pages, each
+  with its frontend and backend code side by side and where every file goes, so you can
+  build one by following along.
 - **A "one of everything" example module.** A small but complete app — a record, a form, a
   list with pagination, an admin page, an event — installable as a single module so a new
   developer can see every capability wired together in context.

@@ -92,7 +92,7 @@ interface ContainerInterface
      * the child only and never touch the parent, so top-level bindings stay
      * pristine. Autowired (unregistered) classes are built by the child, so
      * their constructor dependencies resolve through the child first — that is
-     * what lets a request-scoped instance (e.g. a resolved Record) be injected
+     * what lets a request-scoped instance (e.g. a loaded Record) be injected
      * into a downstream handler by type hint.
      *
      * Drop the returned scope at the end of the request; it is not shared and

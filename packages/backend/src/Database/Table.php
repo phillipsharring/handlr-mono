@@ -810,7 +810,7 @@ abstract class Table
      * - Primitive shorthand: ['name' => 'Phil'] => `name` = ?
      * - IS NULL: ['name' => null] => `name` IS NULL
      * - IS NOT NULL: ['name' => ['NOT NULL']] or ['name' => ['operator' => 'NOT NULL']]
-     * - Operator form (indexed): ['name' => ['<>', 'Phil']] or ['name' => ['Phil', '<>']]
+     * - Operator form (indexed, operator first): ['name' => ['<>', 'Phil']]; ['Phil', '<>'] throws
      * - Operator form (assoc): ['name' => ['operator' => '<>', 'value' => 'Phil']] (key order doesn't matter)
      * - BETWEEN: ['date' => ['BETWEEN', '2025-01-01', '2025-12-31']] or ['operator'=>'between','value'=>['2025-01-01','2025-12-31']]
      *
@@ -1013,7 +1013,7 @@ abstract class Table
     {
         $pk = method_exists($record, 'primaryKey') ? $record->primaryKey() : 'id';
 
-        // Convert to array for DB, excluding computed columns
+        // Convert to array for DB, excluding read-only columns
         $data = method_exists($record, 'toPersistableArray')
             ? $record->toPersistableArray()
             : $record->toArray();
@@ -1184,7 +1184,7 @@ abstract class Table
             ? $this->findById($record->id)?->toArray()
             : null;
 
-        // Get persistable data (excludes computed columns), then remove primary key and updated_at
+        // Get persistable data (excludes read-only columns), then remove primary key and updated_at
         $data = method_exists($record, 'toPersistableArray')
             ? $record->toPersistableArray()
             : $record->toArray();

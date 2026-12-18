@@ -35,7 +35,7 @@ class PostResetPassword implements Pipe
 
         if (!$result?->success) {
             return $response->withStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
-                ->withJson($this->presenter->invariantError($result->errors[0] ?? 'Unable to reset password.'));
+                ->withJson($this->presenter->error($result->errors[0] ?? 'Unable to reset password.'));
         }
 
         return $response->withStatus(Response::HTTP_OK)

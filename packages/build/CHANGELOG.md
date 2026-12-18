@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.21.0
+
+### Changed
+
+- **`llms.txt` now ships in the npm package**, so a coding agent working in an installed
+  app can read it from `node_modules/@phillipsharring/handlr-build/llms.txt`. It was missing
+  from the `files` list.
+
 ## 0.20.2
 
 Lockstep bump. No functional changes to `handlr-build` this release.

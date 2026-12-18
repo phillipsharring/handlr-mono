@@ -4,59 +4,59 @@ declare(strict_types=1);
 
 namespace App\Users\Inputs;
 
-use Handlr\Handlers\HandlerInput;
-use Handlr\Validation\ValidatesRules;
-use Handlr\Validation\Validator;
+use Handlr\Validation\ValidatedInput;
 
-class UserInput implements HandlerInput
+class UserInput extends ValidatedInput
 {
-    use ValidatesRules;
-
-    public string $id;
-    public string $name;
-    public string $email;
+    public string $id = '';
+    public string $name = '';
+    public string $email = '';
     public ?string $password = null;
-
-    public function __construct(private array $body = [], private ?Validator $validator = null)
-    {
-        $this->id = $this->body['id'] ?? '';
-        $this->name = $this->body['name'] ?? '';
-        $this->email = $this->body['email'] ?? '';
-        $this->password = $this->body['password'] ?? null;
-    }
-
-    protected function getValidator(): Validator
-    {
-        return $this->validator;
-    }
-
-    protected function getBody(): array
-    {
-        return $this->body;
-    }
 
     public function validateForCreate(): array
     {
-        return $this->runValidation([
+        $errors = $this->runValidation([
             'name' => ['required', 'string|trim,min:1,max:255'],
             'email' => ['required', 'string|trim,min:1,max:255'],
             'password' => ['required', 'string|min:8,max:255'],
         ]);
+
+        if ($errors === []) {
+            $this->name = $this->sanitized('name');
+            $this->email = $this->sanitized('email');
+            $this->password = $this->sanitized('password');
+        }
+
+        return $errors;
     }
 
     public function validateForUpdate(): array
     {
-        return $this->runValidation([
+        $errors = $this->runValidation([
             'id' => ['required', 'uuid'],
             'name' => ['required', 'string|trim,min:1,max:255'],
             'email' => ['required', 'string|trim,min:1,max:255'],
         ]);
+
+        if ($errors === []) {
+            $this->id = $this->sanitized('id');
+            $this->name = $this->sanitized('name');
+            $this->email = $this->sanitized('email');
+        }
+
+        return $errors;
     }
 
     public function validateId(): array
     {
-        return $this->runValidation([
+        $errors = $this->runValidation([
             'id' => ['required', 'uuid'],
         ]);
+
+        if ($errors === []) {
+            $this->id = $this->sanitized('id');
+        }
+
+        return $errors;
     }
 }

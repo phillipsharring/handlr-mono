@@ -4,43 +4,28 @@ declare(strict_types=1);
 
 namespace {{namespace}};
 
-use Handlr\Handlers\HandlerInput;
-use Handlr\Validation\ValidatesRules;
-use Handlr\Validation\Validator;
+use Handlr\Validation\ValidatedInput;
 
 /**
  * The validated input for {{className}}. The framework builds it from the request
  * (route params and body) and calls validate() before the handler runs.
  */
-class {{className}}Input implements HandlerInput
+class {{className}}Input extends ValidatedInput
 {
-    use ValidatesRules;
-
-    // Add a public property per field, e.g.:
-    // public string $name;
-
-    public function __construct(
-        private array $body = [],
-        private ?Validator $validator = null,
-    ) {
-        // Read each field from $body, e.g.:
-        // $this->name = trim((string) ($body['name'] ?? ''));
-    }
+    // Add a public property per field, with a default, e.g.:
+    // public string $name = '';
 
     public function validate(): array
     {
-        return $this->runValidation([
-            // 'name' => 'required|string|max:120',
+        $errors = $this->runValidation([
+            // 'name' => ['required', 'string|trim,max:120'],
         ]);
-    }
 
-    protected function getValidator(): Validator
-    {
-        return $this->validator;
-    }
+        if ($errors === []) {
+            // Copy each field in from sanitized(), e.g.:
+            // $this->name = $this->sanitized('name');
+        }
 
-    protected function getBody(): array
-    {
-        return $this->body;
+        return $errors;
     }
 }

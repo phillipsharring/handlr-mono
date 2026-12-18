@@ -19,7 +19,7 @@ A few words mean one thing each on this page:
 - **record:** one row of your data, loaded into an object (`ChecklistRecord`).
 - **user:** whoever is making the request.
 - **policy:** the class that answers "may this user take this action on this record?"
-- **invariant:** a class that checks one **rule**, like "a checklist holds 100 items."
+- **precondition:** a class that checks one **rule**, like "a checklist holds 100 items."
 - **pipe** and **handler:** see [Core Concepts](/backend/concepts). A pipe deals with
   HTTP; a handler does the work.
 
@@ -51,7 +51,7 @@ public function handle(
 
 ```php
 public function __construct(
-    private AuthContext $auth,
+    private CurrentUser $currentUser,
     private ChecklistsTable $checklists,
     private Presenter $presenter,
 ) {}
@@ -123,7 +123,7 @@ More on this on the [Container](/backend/container) page.
 interface Policy
 {
     public function consult(
-        AuthContext $actor,
+        CurrentUser $user,
         PolicyAction $action,
         object $resource,
     ): Decision;
@@ -215,7 +215,7 @@ The route is the one place for a request. Read it top to bottom and you know wha
 $router->intoJunction('api.authed')
     ->group('/checklists/{id:uuid}')
         // load the checklist (or 404)
-        ->resolves(ChecklistRecord::class)
+        ->loads(ChecklistRecord::class)
         // update it...
         ->patch('', [PatchUpdateChecklist::class])
             // ...if the policy says this user may edit it (or 403)
@@ -230,7 +230,7 @@ The markup is the one place for a form:
 ```
 
 **One job per piece.** A pipe does one thing, a handler is one unit of business logic, a
-policy answers every question about one kind of record, an invariant checks one rule.
+policy answers every question about one kind of record, a precondition checks one rule.
 Small pieces add up to a feature, and there's no 2,000-line class that does
 everything. It's also what makes "read the code to learn it" work: a piece small enough
 to hold in your head is a piece you can read.
@@ -249,21 +249,31 @@ final class ChecklistController
 
 ```
 Checklists/
-├── ChecklistRecord.php            # the data
-├── ChecklistsTable.php            # load and save it
-├── ChecklistPolicy.php            # may this user view / edit / delete it?
-├── ChecklistUnderItemLimit.php    # one rule: a checklist holds 100 items
-├── UpdateChecklistInput.php       # is the input well formed?
-├── PatchUpdateChecklist.php       # the pipe: HTTP in, JSON out
-└── UpdateChecklistHandler.php     # the work
+├── ChecklistRecord.php
+├── ChecklistsTable.php
+├── ChecklistPolicy.php
+├── ChecklistUnderItemLimit.php
+├── UpdateChecklistInput.php
+├── PatchUpdateChecklist.php
+└── UpdateChecklistHandler.php
 ```
+
+| File | What it's for |
+|---|---|
+| `ChecklistRecord.php` | the data |
+| `ChecklistsTable.php` | load and save it |
+| `ChecklistPolicy.php` | may this user view / edit / delete it? |
+| `ChecklistUnderItemLimit.php` | one rule: a checklist holds 100 items |
+| `UpdateChecklistInput.php` | is the input well formed? |
+| `PatchUpdateChecklist.php` | the pipe: HTTP in, JSON out |
+| `UpdateChecklistHandler.php` | the work |
 
 **Pipes and handlers are built only when they're needed.** A route's pipes and its
 handler aren't created up front. Each one is created only when the request actually
 gets to it. That buys two things. First, speed: if an early pipe stops the request (not
 logged in, bad CSRF token, policy says no), the pipes after it and the handler are never
 even created, so a rejected request costs almost nothing. Second, safety, *if you put a
-gate on the route*: when an auth or policy pipe sits in front of the handler, a denied
+gate on the route*: when a login or policy pipe sits in front of the handler, a denied
 request never reaches the handler, because the handler never gets created. That safety
 comes from where the gate sits; no handler has to remember anything. But you
 have to put the gate there. The framework makes it cheap and reliable; it doesn't do it
@@ -280,7 +290,7 @@ public function handle(
     array $args,
     callable $next,
 ): Response {
-    if (!$this->auth->isLoggedIn()) {
+    if (!$this->currentUser->isAuthenticated()) {
         return $res->withJson(['status' => 'error'], Response::HTTP_UNAUTHORIZED);
     }
     // ...
@@ -288,11 +298,11 @@ public function handle(
 ```
 
 **This:** the gate is on the route. A request that isn't logged in stops at
-`RequireAuthPipe`, and `GetProfile` is never built.
+`RequireLoginPipe`, and `GetProfile` is never built.
 
 ```php
-$router->group('/api', [StartSessionPipe::class, SessionAuthPipe::class])
-    ->through([RequireAuthPipe::class])
+$router->group('/api', [StartSessionPipe::class, LoadCurrentUserPipe::class])
+    ->through([RequireLoginPipe::class])
         ->get('/profile', [GetProfile::class])
     ->end()
 ->end();
@@ -384,7 +394,7 @@ $scope = $container->scope();
 $scope->singleton(ChecklistRecord::class, $checklist);
 
 $scope->get(Db::class);
-// The main container has() Db, so the scope hands this up: everyone shares one database.
+// The main container has() Db, so the scope hands this up: every request shares the app's connection.
 
 $scope->get(DeleteChecklistHandler::class);
 // The main container doesn't has() [have] the handler, so the scope builds it here, and the
@@ -400,10 +410,10 @@ checklist.
 **A forgotten check is an IDOR bug, so the check goes on the route.** IDOR (*insecure
 direct object reference*) is the bug where changing the id in a URL, `/checklists/41` to
 `/checklists/42`, gets you somebody else's checklist, because the code loaded the
-checklist by its id and never asked whether it was yours. In an app where many users
-share one database, the only thing between your data and theirs is an ownership check in
-the code, and a check each handler must *remember* to run eventually gets forgotten. So a route can declare its record and its
-policy, and then the framework resolves the record, consults the policy, and binds the
+checklist by its id and never asked whether it was yours. In a multi-user app, where
+everyone's rows sit side by side in the same tables, the only thing between your data and
+theirs is an ownership check in the code, and a check each handler must *remember* to run eventually gets forgotten. So a route can declare its record and its
+policy, and then the framework loads the record, consults the policy, and binds the
 record in, before the handler runs. The handler can't act on a record it didn't
 receive, so on routes that use this pattern, "forgot the ownership check" can't happen.
 
@@ -426,20 +436,20 @@ public function handle(
 
 ```php
 ->delete('/checklists/{id:uuid}', [DeleteDeleteChecklist::class])
-    ->resolves(ChecklistRecord::class)
+    ->loads(ChecklistRecord::class)
     ->policy(ChecklistAction::Delete)
 ```
 
 The route only *names* the record and the action. Once per kind of record, in a service
 provider's `boot()`, you tell the framework which table loads a checklist and which
-policy decides (see *Resolve → consult → bind*, below). Skip this and the first request
-to the route fails with "No resolution registered for ChecklistRecord. Call
-ResolutionRegistry::for()."
+policy decides (see *Load → consult → bind*, below). Skip this and the first request
+to the route fails with "No record registered for ChecklistRecord. Call
+RecordRegistry::for() in a provider's boot()."
 
 ```php
 public function boot(): void
 {
-    $this->container->get(ResolutionRegistry::class)
+    $this->container->get(RecordRegistry::class)
         ->for(ChecklistRecord::class, ChecklistsTable::class, ChecklistPolicy::class);
 }
 ```
@@ -452,7 +462,7 @@ final class ChecklistPolicy implements Policy
     public function __construct(private ChecklistsQuery $query) {}
 
     public function consult(
-        AuthContext $user,
+        CurrentUser $user,
         PolicyAction $action,
         object $checklist,
     ): Decision {
@@ -483,9 +493,9 @@ final class DeleteDeleteChecklist implements Pipe
 
 **Only for routes that use this pattern.** The framework can't check what you didn't
 declare. Nothing stops a handler from reading the `{id}` route param, calling
-`findById()` itself, and doing its work, with no `resolves()` or `policy()` on the route.
+`findById()` itself, and doing its work, with no `loads()` or `policy()` on the route.
 That handler runs fine, and that route has no wall. So make it a habit: a route with a
-record id in it gets `resolves()` and `policy()`, and a handler that looks a record up by
+record id in it gets `loads()` and `policy()`, and a handler that looks a record up by
 an id from the request is worth a second look in review.
 
 > **In plain terms:** for a route like "edit *this* checklist," you don't load the
@@ -496,20 +506,17 @@ an id from the request is worth a second look in review.
 > this user may edit it, and only runs your code if the policy says yes. Your handler
 > receives the checklist already loaded and already checked.
 
-**Resolve → consult → bind.** Resolve: load the record, or 404. Consult: ask the
+**Load → consult → bind.** Load: find the record, or 404. Consult: ask the
 policy, and a no is a 403. Bind: hand the record to the handler. The record is loaded once and
 checked once, instead of each handler calling `findById()` and hoping it remembers the
 check. One call
 in a service provider tells the framework how to do all three for one kind of record:
 
 ```php
-$this->container->get(ResolutionRegistry::class)->for(
-    // resolve: this kind of record...
+$this->container->get(RecordRegistry::class)->for(
     ChecklistRecord::class,
-    // ...loaded from this table
-    ChecklistsTable::class,
-    // consult: this policy decides
-    ChecklistPolicy::class,
+    table: ChecklistsTable::class,
+    policy: ChecklistPolicy::class,
 );
 ```
 
@@ -517,14 +524,14 @@ $this->container->get(ResolutionRegistry::class)->for(
 request does anything, there are three different questions to answer:
 
 - **Validation:** is the input well formed? (Is the title present, is the date a date?)
-- **Invariant:** can this happen right now? (Is the user under their checklist limit? Is
+- **Precondition:** can this happen right now? (Is the user under their checklist limit? Is
   the order still open?)
 - **Policy:** may *this user* do *this action* to *this record*? (May Sam edit checklist
   42?)
 
 A policy is one class per kind of record (`ChecklistPolicy`), because view, edit and
-delete on a checklist all look at the same things: who owns it, who it's shared with. An
-invariant is one class per rule, because "under the checklist limit" and "order is still
+delete on a checklist all look at the same things: who owns it, who it's shared with. A
+precondition is one class per rule, because "under the checklist limit" and "order is still
 open" have nothing to do with each other, and piling them into one `canDoStuff` class
 just because they're both checks makes a class you can't name.
 
@@ -540,10 +547,10 @@ final class ChecklistRules
 }
 ```
 
-**This:** one invariant per rule, each named for the rule it checks.
+**This:** one precondition per rule, each named for the rule it checks.
 
 ```php
-final class ChecklistUnderItemLimit implements Invariant
+final class ChecklistUnderItemLimit implements Precondition
 {
     public function __construct(
         private ChecklistRecord $checklist,
@@ -569,7 +576,7 @@ their own.
 $router->intoJunction('api.authed')
     // permission: may they edit checklists at all?
     ->group('/checklists/{id:uuid}', [new RequirePermissionPipe('checklists.edit')])
-        ->resolves(ChecklistRecord::class)
+        ->loads(ChecklistRecord::class)
         ->patch('', [PatchUpdateChecklist::class])
             // policy: may they edit this one?
             ->policy(ChecklistAction::Edit)
@@ -577,7 +584,7 @@ $router->intoJunction('api.authed')
 ```
 
 **Names that read like English.** You *consult* a policy and it *grants* or *denies*.
-An invariant's `check()` returns nothing when the rule holds, or a `Violation` that
+A precondition's `check()` returns nothing when the rule holds, or a `Violation` that
 carries its own reason. Method names should say what happens in plain words.
 
 **Not this:** `true` or `false` tells you nothing about why.
@@ -593,9 +600,9 @@ if (!$policy->isAllowed($user, 'edit', $checklist)) { /* ...why not? */ }
 $decision = $checklistPolicy->consult($user, ChecklistAction::Edit, $checklist);
 // Decision::grant(), or Decision::deny('Only the owner can do that.')
 
-// An invariant (ChecklistUnderItemLimit, above): does the rule hold right now?
-$invariant = new ChecklistUnderItemLimit($checklist, $itemsQuery);
-$violation = $invariant->check();
+// A precondition (ChecklistUnderItemLimit, above): does the rule hold right now?
+$precondition = new ChecklistUnderItemLimit($checklist, $itemsQuery);
+$violation = $precondition->check();
 // null if the rule holds, or a Violation that says why it doesn't
 ```
 
@@ -823,9 +830,12 @@ framework enforces it.
 
 ```
 app/
-├── Checklists/   # record, table, policy, pipes, handlers, ChecklistsServiceProvider
-└── Teams/        # record, table, policy, pipes, handlers, TeamsServiceProvider
+├── Checklists/
+└── Teams/
 ```
+
+Each folder holds its feature's record, table, policy, pipes and handlers, plus its
+service provider (`ChecklistsServiceProvider`, `TeamsServiceProvider`).
 
 **By type (also fine):**
 
@@ -908,6 +918,63 @@ export function initSortable() {
 }
 ```
 
+## Changes go forward
+
+When something changes, Handlr moves forward and says how to follow. It doesn't keep a
+way back, and it doesn't keep the old way running alongside the new one.
+
+**Your database.** A migration that has run somewhere real is history. To change a table,
+you write a new migration; you never undo an old one. There's no `down()` and no rollback,
+because undoing a migration on real data destroys it (the `down()` for "create a table" is
+`DROP TABLE`), and code that only runs in an emergency is code nobody has tested. While a
+migration is still only on your machine, edit it and rebuild your local database with
+`composer run fresh`. See [Migrations & Seeders](/backend/migrations#migrations-only-go-forward).
+
+**Not this:** a way back that deletes data.
+
+```php
+public function down(): void
+{
+    $this->exec('DROP TABLE IF EXISTS `widgets`');
+}
+```
+
+**This:** the next change is a new migration.
+
+```php
+class Migration_20261218090000_AddColorToWidgets extends BaseMigration
+{
+    public function up(): void
+    {
+        $this->exec('ALTER TABLE `widgets` ADD `color` VARCHAR(20) NULL');
+    }
+}
+```
+
+**The framework.** Before 1.0, when Handlr renames or removes something, the next release
+does it outright. There's no deprecated alias kept around "for compatibility", and no plan
+spread over several releases. The CHANGELOG lists every breaking change with a
+**To upgrade** note that tells you exactly what to change. Two names for one thing means
+two things to read, to document and to get wrong.
+
+**Not this:** the old name kept alive next to the new one.
+
+```php
+public function readOnlyColumns(): array
+{
+    // $computed still works, for now...
+    return [...$this->readOnly, ...$this->computed];
+}
+```
+
+**This:** one name, and the CHANGELOG says what to change.
+
+```markdown
+### Changed (breaking)
+
+- `Record::$computed` is now `$readOnly`. **To upgrade:** rename it in your Records.
+```
+
 ## What we deliberately leave out
 
 Handlr says no to some things on purpose. Usually the reason is that there's already a
@@ -942,7 +1009,10 @@ final class ChecklistsQuery extends Query
             WHERE  `id` = ?
             AND    `user_id` = ?
             SQL;
-        return $this->exists($sql, [$this->uuidToBin($checklistId), $this->uuidToBin($userId)]);
+        return $this->exists($sql, [
+            $this->uuidToBin($checklistId),
+            $this->uuidToBin($userId),
+        ]);
     }
 }
 ```
@@ -965,6 +1035,25 @@ foreach ($checklists as $checklist) {
 ```php
 // SELECT checklist_id, COUNT(*) ... GROUP BY checklist_id
 $counts = $this->items->countsFor($checklistIds);
+```
+
+**No template language.** Views are plain `.php` files. PHP is already a templating
+language: `<?= ?>` prints a value, `foreach` loops, and `Escape::html()` makes a value safe
+to print. There's no second syntax to learn, and no compile step. See
+[Views](/backend/views).
+
+**Not this:** a second language to learn, on top of the one you're writing.
+
+```php
+{{ $checklist->name }}
+@foreach ($items as $item)
+```
+
+**This:** the language you already know.
+
+```php
+<?= Escape::html($checklist->name) ?>
+<?php foreach ($items as $item): ?>
 ```
 
 **Other databases are mostly up to your queries.** The framework writes only simple SQL

@@ -4,6 +4,10 @@
 @source "../../content/**/*.html";
 @source "../**/*.js";
 
+/* Server-rendered views (plain HTMX fragments, pages from ViewPipe) use Tailwind
+   classes too, so scan them. */
+@source "../../../backend/resources/views/**/*.php";
+
 /* Scan framework JS for Tailwind classes (toast colors, etc.) */
 @source "../../node_modules/@phillipsharring/handlr-frontend/src/**/*.js";
 

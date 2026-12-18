@@ -1,5 +1,12 @@
 # Routing & Junctions
 
+A **router** maps a request, a method and a path like `GET /api/checklists/42`, to the
+code that answers it. Every web app has one.
+
+Handlr's router adds one word of its own, **junction**: a named route group with a
+shared stack of pipes, which a feature can add routes to without knowing what's in the
+stack. Everything else on this page uses the usual terms.
+
 Routes map an HTTP method + path to a **stack of pipes** ending in a handler. You
 build them with a fluent `Router` / `RouteGroup` API, and you compose cross-cutting
 pipe stacks once as **junctions** that service providers attach to.
@@ -77,26 +84,33 @@ to layer pipes on a run of routes without altering their paths.
 
 ## Junctions
 
-Real apps declare a few cross-cutting pipe stacks (CORS, session, CSRF, auth) once,
+Real apps declare a few cross-cutting pipe stacks (CORS, session, CSRF, login) once,
 then let each domain's service provider attach its own routes. A **junction** is a
 named extension point on a group:
 
 ```php
-// app/routes.php — declare the junctions once
+// app/routes.php: declare the junctions once
 $router->group('/api', [CorsPipe::class, VerifyOriginPipe::class])
-    // /api, no session/auth
     ->junction('api.basic')
+
     ->through([StartSessionPipe::class])
-        // + session, no auth
         ->junction('api.public')
     ->end()
-    ->through([StartSessionPipe::class, SessionAuthPipe::class, EnsureCsrfTokenPipe::class])
+
+    ->through([
+        StartSessionPipe::class,
+        RememberMePipe::class,
+        LoadCurrentUserPipe::class,
+        CheckBlockedPipe::class,
+        EnsureCsrfTokenPipe::class,
+        VerifyCsrfTokenPipe::class,
+    ])
         ->junction('api.session')
-        ->through([VerifyCsrfTokenPipe::class, RequireAuthPipe::class])
-            // logged-in
+
+        ->through([RequireLoginPipe::class])
             ->junction('api.authed')
+
             ->group('/admin', [new RequirePermissionPipe('admin.access')])
-                // admin-only
                 ->junction('api.admin')
             ->end()
         ->end()
@@ -104,21 +118,42 @@ $router->group('/api', [CorsPipe::class, VerifyOriginPipe::class])
 ->end();
 ```
 
+### The junctions you start with
+
+A new app ships with five. They live in your `app/routes.php`, so they're your code:
+keep them, delete the ones you don't use, add pipes to them, or declare your own.
+`api.basic` is the base. `api.public` and `api.session` each branch off it, and
+`api.authed` and then `api.admin` build on `api.session`.
+
+| Junction | Path | Adds | Use it for |
+|---|---|---|---|
+| `api.basic` | `/api` | `CorsPipe`, `VerifyOriginPipe` | stateless endpoints: no session, no login, no CSRF (health checks, public lookups) |
+| `api.public` | `/api` | `StartSessionPipe` | anonymous endpoints that need a session but no login (A/B test assignment) |
+| `api.session` | `/api` | `StartSessionPipe`, `RememberMePipe`, `LoadCurrentUserPipe`, `CheckBlockedPipe`, `EnsureCsrfTokenPipe`, `VerifyCsrfTokenPipe` | routes that know who the user is if they're logged in, but don't require it (login, signup, password reset) |
+| `api.authed` | `/api` | `RequireLoginPipe` | logged-in users only: 401 otherwise (profile, your app's own features) |
+| `api.admin` | `/api/admin` | `RequirePermissionPipe('admin.access')` | users with the `admin.access` permission: 403 otherwise (admin screens, modules' admin CRUD) |
+
+"Adds" is what each junction puts on top of the one it builds on, so a route on
+`api.admin` runs all of `api.basic`, `api.session`, `api.authed` and then the
+permission check.
+
+Then any service provider attaches its routes to one by name:
+
 ```php
-// app/SomeServiceProvider.php — fill a junction from anywhere
+// app/SomeServiceProvider.php: fill a junction from anywhere
 public function routes(Router $router): void
 {
     $router->intoJunction('api.authed')
         ->group('/things')
-            ->get('', [ListThings::class])
-            ->post('', [CreateThing::class])
+            ->get('', [ListThingsPipe::class])
+            ->post('', [CreateThingPipe::class])
         ->end();
 }
 ```
 
 `intoJunction('name')` returns the group declared under that name, with its full
 prefix and pipe stack — so anything attached inherits them. This is the seam that
-lets a module ship routes without redeclaring your session/CSRF/auth stack.
+lets a module ship routes without redeclaring your session, CSRF and login stack.
 Declaring a junction name twice, or looking up an unknown one, throws with the list
 of available names. See [Service Providers](./service-providers) for load order.
 
@@ -128,10 +163,10 @@ of available names. See [Service Providers](./service-providers) for load order.
 this is where the Kernel wires `ErrorPipe` (renders any thrown `RequestException`
 at its status) and `LogPipe`.
 
-## Resolve & authorize a route's object
+## Load & authorize a route's record
 
 Object-scoped routes can declare the record they operate on and the policy that
-guards it. The framework then resolves the record, consults the policy, and binds
+guards it. The framework then loads the record, consults the policy, and binds
 the record for the handler — before the handler runs. Full model in
 [Authorization](./authorization).
 
@@ -141,19 +176,19 @@ the record for the handler — before the handler runs. Full model in
 $router->intoJunction('api.authed')
     ->patch('/checklists/{id:uuid}', [UpdateChecklist::class])
         // load by {id}, bind for the handler
-        ->resolves(ChecklistRecord::class)
+        ->loads(ChecklistRecord::class)
         // consult ChecklistPolicy with Edit → 403 on deny
         ->policy(ChecklistAction::Edit);
 ```
 
-`resolves(RecordClass, $param = 'id')` loads the record whose id is in the route param
+`loads(RecordClass, $param = 'id')` loads the record whose id is in the route param
 (`id` unless you name another) and hands it to the handler. On its own, that's all it
 does: no permission check.
 
 `policy(Action)` adds the check. It asks the record's policy whether this user may do
 this action to *this* record, and answers `403` if not. A policy always decides about a
-specific record, so on a route it needs `resolves()` to load one first: `policy()` with
-no `resolves()` before it throws when the routes load ("there is no record to
+specific record, so on a route it needs `loads()` to load one first: `policy()` with
+no `loads()` before it throws when the routes load ("there is no record to
 authorize").
 
 That's only true of the route shortcut. A handler can also call a policy itself, on a
@@ -161,14 +196,14 @@ record it loaded some other way (see [Authorization](./authorization)).
 
 ### Group-level defaults
 
-Call `resolves()`/`policy()` on a **group, before adding any route**, to set a
+Call `loads()`/`policy()` on a **group, before adding any route**, to set a
 default that every route in the group (and nested groups) inherits — unless a route
 overrides it:
 
 ```php
 ->group('/checklists/{id:uuid}')
     // group default
-    ->resolves(ChecklistRecord::class)->policy(ChecklistAction::View)
+    ->loads(ChecklistRecord::class)->policy(ChecklistAction::View)
     // inherits View
     ->get('', [GetOne::class])
     // inherits View
@@ -197,46 +232,79 @@ Route by route, here's the policy action each one checks:
 | `PATCH /checklists/{id}/items` | Edit | the `/items` subgroup's default |
 | `PATCH /checklists/{id}/items/{item_id}/toggle` | Check | its own `->policy()`, replacing the subgroup's Edit |
 
-Two things to notice. The `/items` subgroup sets a policy but no `resolves()`, so it keeps
+Two things to notice. The `/items` subgroup sets a policy but no `loads()`, so it keeps
 the outer group's record: every route under it still loads the **checklist** from `{id}`,
 not the item. And both overrides here change only the action, not the record (a route
-can call its own `->resolves()` to load a different one). The toggle route asks "may this user *Check* items on this checklist?" instead of "may they *Edit*
+can call its own `->loads()` to load a different one). The toggle route asks "may this user *Check* items on this checklist?" instead of "may they *Edit*
 it?", so a user who can tick items off but can't edit the list (on a shared list, say)
 can still use it.
 
 The disambiguation is simple: `->group(...)` returns a fresh group with no routes
-yet, so `resolves()`/`policy()` on it set the **group default**; once a route has
+yet, so `loads()`/`policy()` on it set the **group default**; once a route has
 been added, they attach to **that route**. Register the group default *before* the
-group's routes. `policy()` as a group default with no prior `resolves()` throws.
+group's routes. `policy()` as a group default with no prior `loads()` throws.
 
 ## How dispatch runs a route
 
 Take `PATCH /api/checklists/{id}`, declared on the `api.authed` junction with
-`->resolves(ChecklistRecord::class)->policy(ChecklistAction::Edit)`. Here's what
+`->loads(ChecklistRecord::class)->policy(ChecklistAction::Edit)`. Here's what
 `Router::dispatch()` does with one request to it, top to bottom:
 
 <div class="flow">
   <div class="flow-step">Match the route<small>no route matches: 404, and nothing below runs</small></div>
   <div class="flow-step">Open a request scope<small>a <a href="./concepts#the-container-scope">container</a> that lives for this one request</small></div>
   <div class="flow-step">Global pipes<small><code>ErrorPipe</code>, <code>LogPipe</code>: on every request</small></div>
-  <div class="flow-step">The junction's pipes<small><code>CorsPipe</code>, <code>VerifyOriginPipe</code>, the session pipes, <code>RequireAuthPipe</code> (401 if logged out)</small></div>
-  <div class="flow-step flow-optional"><code>ResolvePipe</code><small>only on routes with <code>resolves()</code>: loads the checklist (404 if missing), asks its policy about Edit (403 if denied)</small></div>
+  <div class="flow-step">The junction's pipes<small><code>CorsPipe</code>, <code>VerifyOriginPipe</code>, the session pipes, <code>RequireLoginPipe</code> (401 if logged out)</small></div>
+  <div class="flow-step flow-optional"><code>LoadRecordPipe</code><small>only on routes with <code>loads()</code>: loads the checklist (404 if missing), asks its policy about Edit (403 if denied)</small></div>
   <div class="flow-step flow-end">The route's last pipe<small>builds the input, calls the handler, returns the response</small></div>
 </div>
 
-Each pipe can answer on its own and stop there: `RequireAuthPipe` returns the 401
+Each pipe can answer on its own and stop there: `RequireLoginPipe` returns the 401
 itself, and the boxes below it never run. They're never even **built**. The router
 creates each route pipe from the request scope only when the request reaches it, so a
-logged-out request never constructs `ResolvePipe`, the last pipe, or the handler and
+logged-out request never constructs `LoadRecordPipe`, the last pipe, or the handler and
 the tables it asks for.
 
-`ResolvePipe` isn't in your route's pipe list. The router adds it, just before the
-route's last pipe, when the route declares `resolves()`. That spot puts it after the
-auth pipes, so it knows who the user is, and before the handler, so the handler
+`LoadRecordPipe` isn't in your route's pipe list. The router adds it, just before the
+route's last pipe, when the route declares `loads()`. That spot puts it after the
+session and login pipes, so it knows who the user is, and before the handler, so the handler
 receives a checklist that's already loaded and allowed.
+
+## Pipes are middleware
+
+If you've used middleware in another framework, a pipe stack is the same idea: a
+pipeline of steps wrapped around the work, each one able to pass the request on or
+answer it. Handlr just calls them pipes.
+
+Like middleware, a pipe can also act **after** the rest of the stack has run. Everything
+above has been about the way in, but `$next()` returns the response, so the code after
+it runs on the way back out:
+
+```php
+public function handle(
+    Request $request,
+    Response $response,
+    array $args,
+    callable $next,
+): Response {
+    // on the way in: before anything below this pipe runs
+    $response = $next($request, $response, $args);
+
+    // on the way out: the handler has run, and you hold its response
+    return $response->withHeader('X-Example', 'yes');
+}
+```
+
+The framework's own pipes do this. `CorsPipe` adds the CORS headers to the response on
+its way out, `StartSessionPipe` puts the session id back on it, `VerifyCsrfTokenPipe`
+rotates the CSRF token once the request has gone through, and `ErrorPipe` wraps
+everything below it and turns an exception into a JSON error. App code hasn't needed an
+after-pipe yet, but the door is open: timing a route, adding a header to every response
+in a group, or logging what a handler returned are all a few lines.
 
 ## See also
 
 - [Core Concepts](./concepts) — pipes, the onion, lazy resolution, the container scope.
-- [Authorization](./authorization) — resolution, policies, invariants.
+- [Authorization](./authorization): permissions, record loading and policies.
+- [Preconditions](./preconditions): rules that hold no matter who's asking.
 - [Service Providers](./service-providers) — where routes, events, and bindings register.

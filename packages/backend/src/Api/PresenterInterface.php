@@ -103,18 +103,19 @@ interface PresenterInterface
     public function validationError(?string $message = null, array $fieldErrors = []): array;
 
     /**
-     * Build and return an invariant/business logic error response.
+     * Build an error response that carries just a message: "Record not found",
+     * "Not allowed", a precondition that failed. The frontend shows it as a toast.
      *
-     * Use for errors that aren't field-specific validation issues,
-     * such as "Record not found" or "Insufficient permissions".
+     * For input that failed its rules, use validationError() instead: it also
+     * carries a field-by-field error map, shown next to each form field.
      *
      * @param string|null $message Error message
      * @return array{status: 'error', message?: string}
      *
      * @example
-     *     $presenter->invariantError('Series must have at least one collection');
+     *     $presenter->error('Series must have at least one collection');
      */
-    public function invariantError(?string $message = null): array;
+    public function error(?string $message = null): array;
 
     /**
      * Build and return a warning response.

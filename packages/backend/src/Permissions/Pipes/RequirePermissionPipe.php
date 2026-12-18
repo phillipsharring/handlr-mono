@@ -1,0 +1,67 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Handlr\Permissions\Pipes;
+
+use Handlr\Permissions\PermissionService;
+use Handlr\Core\Kernel;
+use Handlr\Core\Request;
+use Handlr\Core\Response;
+use Handlr\Pipes\Pipe;
+
+/**
+ * Requires ANY one of the listed permissions. Denies if none match.
+ *
+ *     ->group('/admin', [new RequirePermissionPipe(['design.access', 'story.access'])])
+ *     ->group('/design', [new RequirePermissionPipe('design.access')])
+ *
+ * Must run AFTER LoadCurrentUserPipe (needs CurrentUser populated).
+ */
+class RequirePermissionPipe implements Pipe
+{
+    /** @var string[] */
+    private readonly array $permissions;
+
+    private ?PermissionService $permissionService = null;
+
+    public function __construct(string|array $permissions, ?PermissionService $permissionService = null)
+    {
+        $this->setAuthorizationService($permissionService);
+
+        $this->permissions = is_array($permissions) ? $permissions : [$permissions];
+    }
+
+    public function handle(Request $request, Response $response, array $args, callable $next): Response
+    {
+        /** @var PermissionService $permissionService */
+        $permissionService = $this->getAuthorizationService();
+        $userPermissions = $permissionService->forCurrentUser();
+
+        if ($userPermissions === null) {
+            return $response->withStatus(Response::HTTP_UNAUTHORIZED)
+                ->withJson(['error' => 'Unauthorized']);
+        }
+
+        if (!array_any($this->permissions, static fn(string $permission) => $userPermissions->hasPermission($permission))) {
+            return $response->withStatus(Response::HTTP_FORBIDDEN)
+                ->withJson(['error' => 'Forbidden']);
+        }
+
+        return $next($request, $response, $args);
+    }
+
+    public function setAuthorizationService(?PermissionService $permissionService): void
+    {
+        $this->permissionService = $permissionService;
+    }
+
+    public function getAuthorizationService(): ?PermissionService
+    {
+        if ($this->permissionService === null) {
+            $this->permissionService = Kernel::getContainer()->get(PermissionService::class);
+        }
+
+        return $this->permissionService;
+    }
+}

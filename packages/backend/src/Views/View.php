@@ -31,7 +31,8 @@ namespace Handlr\Views;
 class View
 {
     /** Base path for view templates */
-    protected string $basePath = HANDLR_APP_ROOT . '/resources/views';
+    /** Folder the templates live in. Null means the app's resources/views. */
+    protected ?string $basePath = null;
 
     /**
      * @param string $templatePath Path relative to views dir (no .php extension)
@@ -44,9 +45,12 @@ class View
      */
     public function render(): string
     {
-        extract($this->data);
+        extract($this->data ?? []);
         ob_start();
-        require_once "$this->basePath/$this->templatePath.php"; // NOSONAR
+        // require, not require_once: a partial rendered twice in one request (in a
+        // loop, say) must print both times.
+        $basePath = $this->basePath ?? \HANDLR_APP_ROOT . '/resources/views';
+        require "$basePath/$this->templatePath.php"; // NOSONAR
         return ob_get_clean();
     }
 }

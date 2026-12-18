@@ -64,17 +64,27 @@ There is **no such thing as one literal package** here: npm and Packagist are se
 - **D1 — Repo topology (accepted):** **Monorepo** at `~/Sites/handlr/mono` (see As-built notes; the plan block below shows the *original* dir/package names, since corrected), `packages/*` layout (the npm/pnpm/Turborepo convention; keeps the root clean for workspace config + `docs/`). Packages:
 
   ```
-  handlr/                         # monorepo root (git repo)
+  handlr/
   ├── packages/
-  │   ├── backend/                # phillipsharring/handlr (composer) — BE framework
-  │   ├── frontend/               # @phillipsharring/handlr (npm) — FE runtime
-  │   ├── build/                  # @phillipsharring/handlr-build (npm) — build tooling
-  │   ├── skeleton/               # phillipsharring/handlr-app (composer create-project) — full FE+BE app
-  │   └── site/                   # @phillipsharring/create-handlr-site (npm) — static-site initializer
+  │   ├── backend/
+  │   ├── frontend/
+  │   ├── build/
+  │   ├── skeleton/
+  │   └── site/
   ├── docs/
-  ├── package.json                # workspaces: ["packages/*"]
+  ├── package.json
   └── ...
   ```
+
+  | Path | Package | What it is |
+  |---|---|---|
+  | `handlr/` | | monorepo root (git repo) |
+  | `packages/backend/` | `phillipsharring/handlr` (composer) | BE framework |
+  | `packages/frontend/` | `@phillipsharring/handlr` (npm) | FE runtime |
+  | `packages/build/` | `@phillipsharring/handlr-build` (npm) | build tooling |
+  | `packages/skeleton/` | `phillipsharring/handlr-app` (composer create-project) | full FE+BE app |
+  | `packages/site/` | `@phillipsharring/create-handlr-site` (npm) | static-site initializer |
+  | `package.json` | | workspaces: `["packages/*"]` |
 
   - **npm side** uses workspaces natively (`packages/*`).
   - **composer/Packagist side** has no workspaces — `packages/backend` and `packages/skeleton` are **git-subtree-split** to read-only repos that Packagist tracks (the Symfony/Laravel monorepo pattern). This split tooling is the one genuinely new bit of setup.
@@ -99,14 +109,24 @@ A module is **one repo** containing both halves:
 
 ```
 handlr-module-<name>/
-├── package.json          # npm manifest (FE)   — version X
-├── composer.json         # composer manifest (BE) — version X (lockstep)
-├── pages/                # FE: route pages (discovered by the build)
-├── components/           # FE: components (discovered by the build)
-├── src/                  # FE: runtime entry + init()  (browser-safe, no node: imports)
-├── app/                  # BE: service provider, handlers, listeners
-└── migrations/           # BE: schema the module owns
+├── package.json
+├── composer.json
+├── pages/
+├── components/
+├── src/
+├── app/
+└── migrations/
 ```
+
+| Path | What it's for |
+|---|---|
+| `package.json` | npm manifest (FE), version X |
+| `composer.json` | composer manifest (BE), version X (lockstep) |
+| `pages/` | FE: route pages (discovered by the build) |
+| `components/` | FE: components (discovered by the build) |
+| `src/` | FE: runtime entry + `init()` (browser-safe, no `node:` imports) |
+| `app/` | BE: service provider, handlers, listeners |
+| `migrations/` | BE: schema the module owns |
 
 - **FE auto-discovery:** unchanged — the build resolves the module's `pagesDir`/`componentsDir` via `graspr-build/module-dirs` `resolveModuleDirs()`, and the app entry calls `initModules()` (browser-safe, from `graspr-build/modules`).
 - **BE auto-discovery:** the module's service provider auto-registers (routes, events, migrations) when the app `composer require`s it — no per-app wiring.

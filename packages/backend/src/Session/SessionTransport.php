@@ -26,8 +26,8 @@ use Handlr\Core\Response;
  *
  * The bound transport is the only thing that differs between a browser client
  * ({@see CookieTransport}, the default) and a native client
- * ({@see HeaderTransport}). Everything downstream — `SessionAuthPipe`,
- * `AuthContext`, policies, handlers — is identical regardless.
+ * ({@see HeaderTransport}). Everything downstream — `LoadCurrentUserPipe`,
+ * `CurrentUser`, policies, handlers — is identical regardless.
  *
  * See ADR 0005 (`docs/adr/0005-explicit-session-id-transport.md`). CSRF gating
  * per transport is a Phase 2 concern and deliberately absent from this

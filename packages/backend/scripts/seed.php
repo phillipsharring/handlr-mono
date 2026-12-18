@@ -54,6 +54,7 @@ use Handlr\Core\Container\Container;
 use Handlr\Core\ServiceProviderRegistry;
 use Handlr\Database\Db;
 use Handlr\Database\DbInterface;
+use Handlr\Database\Migrations\SeedFiles;
 use Handlr\Database\Migrations\Seeder;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
@@ -171,35 +172,27 @@ class SeedCommand extends Command
             // Find all seed files across every configured seed path. Files are
             // sorted by basename so numerically-prefixed seeds run in order
             // even when they live in different directories.
-            $seedFiles = [];
-            foreach ($seedPaths as $dir) {
-                $found = glob($dir . '/*.php');
-                if ($found === false) {
-                    continue;
-                }
-                foreach ($found as $file) {
-                    $seedFiles[basename($file)] = $file;
-                }
+            try {
+                $seedFiles = (new SeedFiles())->find($seedPaths);
+            } catch (RuntimeException $e) {
+                $output->writeln("<error>{$e->getMessage()}</error>");
+                return Command::FAILURE;
             }
             if (count($seedFiles) === 0) {
                 $output->writeln("<comment>No seed files found in any seed directory.</comment>");
                 return Command::SUCCESS;
             }
-            ksort($seedFiles);
-            $seedFiles = array_values($seedFiles);
         }
 
         $seeder = new Seeder($db);
 
-        // Collect all seed data first
-        $allSeedData = [];
-        foreach ($seedFiles as $seedFile) {
-            $data = require $seedFile;
-            if (!is_array($data)) {
-                $output->writeln("<error>Seed file must return an array: {$seedFile}</error>");
-                return Command::FAILURE;
-            }
-            $allSeedData = array_merge($allSeedData, $data);
+        // Collect all seed data first. Two files that seed the same table both
+        // keep their rows.
+        try {
+            $allSeedData = (new SeedFiles())->load($seedFiles);
+        } catch (RuntimeException $e) {
+            $output->writeln("<error>{$e->getMessage()}</error>");
+            return Command::FAILURE;
         }
 
         // If --fresh, truncate all tables first

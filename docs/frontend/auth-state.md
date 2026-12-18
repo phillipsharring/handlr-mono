@@ -1,5 +1,11 @@
 # Auth State
 
+This page is about two things the browser needs to know: **who's logged in**
+(authentication, see [Authentication](/backend/authentication)) and **what they're
+allowed to see** (their permissions, see [Authorization](/backend/authorization)). The
+backend is the one that actually enforces both; the frontend only uses its copy to
+decide what to show, so a hidden button is a convenience, never the protection.
+
 The frontend keeps a small, cached view of "who's logged in" and uses it to show or
 hide UI, gate admin areas, and intercept expired sessions — all without a round-trip
 per element. It's wired by `./init` (`core/auth-state.js`); you drive it with
@@ -32,11 +38,16 @@ resolves:
 
 | Attribute | Behavior |
 |---|---|
-| `data-auth-login` / `data-auth-logout` | start hidden; the matching one is revealed by auth state (username written into `#user-menu-username`) |
+| `data-auth-login` / `data-auth-logout` | start hidden; the login link shows when nobody's logged in, the logout link when someone is |
 | `data-show-if-auth` | revealed when authenticated |
 | `data-hide-if-auth` | revealed when **not** authenticated |
 | `data-requires-auth` | when authenticated, fires an `auth-load` event on the element (once) |
 | `data-requires-permission="perm"` | revealed only if the user holds `perm` |
+
+When someone is logged in, the frontend also writes their username into any element
+with the id `user-menu-username`. The skeleton's user menu
+(`content/components/auth/auth-links.html`) has one, which is how its button shows
+who you are. Leave it out of your layout and nothing is written.
 
 `data-requires-auth` is the key pattern for **self-loading, auth-gated content**: pair
 it with `hx-trigger="auth-load"` so the element fetches its data only after auth is
@@ -75,7 +86,7 @@ expired session never renders a broken page:
 
 - **`401`** — suppress the swap and open the login modal
   (`openFormModal({ templateId: 'login-form-template', … })`). This is why
-  [`RequireAuthPipe`](/backend/auth) returns a `401` JSON instead of redirecting —
+  [`RequireLoginPipe`](/backend/authentication) returns a `401` JSON instead of redirecting —
   the client decides what to show.
 - **`403`** — suppress the swap and show a "session expired" warning toast (the fresh
   [CSRF token](./csrf) is already captured from the rotated cookie), so the user can
@@ -92,5 +103,5 @@ can carry `data-header-widget` to be refreshed after each `#app` swap.
 ## See also
 
 - [CSRF](./csrf) — token rotation and the 403 recovery this layer performs.
-- [Auth](/backend/auth) — the session pipes and the 401 contract.
+- [Authentication](/backend/authentication): the session pipes and the 401 contract.
 - [Declarative Behavior](./declarative) — `data-action="logout"` and the auth-flow verbs.

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Handlr\Core\Routes;
 
-use Handlr\Auth\AuthContext;
+use Handlr\Authentication\CurrentUser;
 use Handlr\Core\Container\Container;
 use Handlr\Core\Container\ContainerInterface;
 use Handlr\Core\Request;
@@ -12,10 +12,10 @@ use Handlr\Core\RequestTrace;
 use Handlr\Core\Response;
 use Handlr\Pipes\Pipe;
 use Handlr\Policies\PolicyAction;
-use Handlr\Resolution\ResolutionRegistry;
-use Handlr\Resolution\Resolver;
-use Handlr\Resolution\ResolvePipe;
-use Handlr\Resolution\Resolves;
+use Handlr\RecordLoading\RecordRegistry;
+use Handlr\RecordLoading\RecordLoader;
+use Handlr\RecordLoading\LoadRecordPipe;
+use Handlr\RecordLoading\Loads;
 use RuntimeException;
 
 /**
@@ -95,7 +95,7 @@ class Router
 
     /**
      * The most recently registered route, as {method, index} into $routes, so
-     * the fluent resolves()/policy() modifiers can attach metadata to it.
+     * the fluent loads()/policy() modifiers can attach metadata to it.
      *
      * @var array{method: string, index: int}|null
      */
@@ -192,7 +192,7 @@ class Router
         $request->setRouteParams($params);
 
         // Each request gets its own container scope. Pipes/handlers resolve from
-        // it, and anything a pipe binds into it (e.g. a resolved Record) is
+        // it, and anything a pipe binds into it (e.g. a loaded Record) is
         // visible to downstream handlers by type hint, then discarded when this
         // method returns. See Container::scope().
         $scope = $this->container->scope();
@@ -208,16 +208,16 @@ class Router
         // chain reaches each one. A pipe that short-circuits (auth/policy denial)
         // means downstream handlers are never constructed.
         //
-        // When the route declares a Resolves spec, inject the ResolvePipe just
+        // When the route declares a Loads spec, inject the LoadRecordPipe just
         // before the final pipe (the handler) so it runs after auth pipes have
-        // populated the request context, resolving + authorizing + binding the
+        // populated the request context, loading + authorizing + binding the
         // record for the handler to receive by type hint.
-        $resolve = $matchedRoute['resolve'] ?? null;
+        $load = $matchedRoute['load'] ?? null;
         $lastIndex = count($matchedRoute['pipes']) - 1;
 
         foreach ($matchedRoute['pipes'] as $i => $pipeClass) {
-            if ($resolve instanceof Resolves && $i === $lastIndex) {
-                $pipeline->lay($this->makeResolvePipe($resolve, $scope));
+            if ($load instanceof Loads && $i === $lastIndex) {
+                $pipeline->lay($this->makeLoadRecordPipe($load, $scope));
             }
 
             if (is_string($pipeClass)) {
@@ -233,16 +233,16 @@ class Router
     }
 
     /**
-     * Build the generic resolve pipe from the request scope for a route's spec.
+     * Build the generic load-record pipe from the request scope for a route's spec.
      */
-    private function makeResolvePipe(Resolves $spec, ContainerInterface $scope): ResolvePipe
+    private function makeLoadRecordPipe(Loads $spec, ContainerInterface $scope): LoadRecordPipe
     {
-        return new ResolvePipe(
+        return new LoadRecordPipe(
             $spec,
             $scope,
-            $scope->get(ResolutionRegistry::class),
-            $scope->get(Resolver::class),
-            $scope->get(AuthContext::class),
+            $scope->get(RecordRegistry::class),
+            $scope->get(RecordLoader::class),
+            $scope->get(CurrentUser::class),
         );
     }
 
@@ -253,7 +253,7 @@ class Router
      * @param string $path URL pattern with optional parameters
      * @param array<class-string|object> $pipes Pipes to execute for this route
      */
-    private function add(string $method, string $path, array $pipes, ?Resolves $resolve = null): void
+    private function add(string $method, string $path, array $pipes, ?Loads $load = null): void
     {
         $path = $this->normalizePath($path);
 
@@ -281,7 +281,7 @@ class Router
             'regex' => $compiled['regex'],
             'params' => $compiled['params'],
             'pipes' => $pipes,
-            'resolve' => $resolve,
+            'load' => $load,
         ];
 
         $this->lastRoute = ['method' => $method, 'index' => count($this->routes[$method]) - 1];
@@ -415,9 +415,9 @@ class Router
      * @example With middleware:
      *     $router->get('/admin/users', [AdminAuthPipe::class, ListUsersHandler::class]);
      */
-    public function get(string $path, array $pipes, ?Resolves $resolve = null): self
+    public function get(string $path, array $pipes, ?Loads $load = null): self
     {
-        $this->add('GET', $path, $pipes, $resolve);
+        $this->add('GET', $path, $pipes, $load);
         return $this;
     }
 
@@ -436,9 +436,9 @@ class Router
      * @example Action endpoint:
      *     $router->post('/auth/login', [LoginHandler::class]);
      */
-    public function post(string $path, array $pipes, ?Resolves $resolve = null): self
+    public function post(string $path, array $pipes, ?Loads $load = null): self
     {
-        $this->add('POST', $path, $pipes, $resolve);
+        $this->add('POST', $path, $pipes, $load);
         return $this;
     }
 
@@ -454,9 +454,9 @@ class Router
      * @example Update resource:
      *     $router->patch('/users/{id:uuid}', [ValidateUserPipe::class, UpdateUserHandler::class]);
      */
-    public function patch(string $path, array $pipes, ?Resolves $resolve = null): self
+    public function patch(string $path, array $pipes, ?Loads $load = null): self
     {
-        $this->add('PATCH', $path, $pipes, $resolve);
+        $this->add('PATCH', $path, $pipes, $load);
         return $this;
     }
 
@@ -472,74 +472,74 @@ class Router
      * @example Delete resource:
      *     $router->delete('/users/{id:uuid}', [DeleteUserHandler::class]);
      */
-    public function delete(string $path, array $pipes, ?Resolves $resolve = null): self
+    public function delete(string $path, array $pipes, ?Loads $load = null): self
     {
-        $this->add('DELETE', $path, $pipes, $resolve);
+        $this->add('DELETE', $path, $pipes, $load);
         return $this;
     }
 
     /**
-     * Declare that the most recently registered route resolves a record.
+     * Declare that the most recently registered route loads a record.
      *
-     * Fluent alternative to passing a Resolves spec. The record's Table is looked
-     * up from the ResolutionRegistry; the record is bound into the request scope
+     * Fluent alternative to passing a Loads spec. The record's Table is looked
+     * up from the RecordRegistry; the record is bound into the request scope
      * for the handler. Chain policy() after this to also consult a policy.
      *
-     * @param class-string $record The record type to resolve and bind.
+     * @param class-string $record The record type to load and bind.
      * @param string       $param  Route param holding the id (default 'id').
      * @return self Fluent interface — continue declaring routes as usual.
      *
      * @example
      *     $router->delete('/checklists/{id:uuid}', [DeleteChecklist::class])
-     *         ->resolves(ChecklistRecord::class)
+     *         ->loads(ChecklistRecord::class)
      *         ->policy(ChecklistAction::Delete);
      */
-    public function resolves(string $record, string $param = 'id'): self
+    public function loads(string $record, string $param = 'id'): self
     {
-        $this->applyResolve(static fn(?Resolves $current): Resolves =>
-            new Resolves($record, $current?->action, $param));
+        $this->applyLoad(static fn(?Loads $current): Loads =>
+            new Loads($record, $current?->action, $param));
 
         return $this;
     }
 
     /**
      * Declare the policy action to consult for the most recently registered
-     * route. Must follow resolves() — the record it authorizes comes from there.
+     * route. Must follow loads() — the record it authorizes comes from there.
      *
      * @return self Fluent interface.
      *
-     * @throws RuntimeException If called before resolves() on this route.
+     * @throws RuntimeException If called before loads() on this route.
      */
     public function policy(PolicyAction $action): self
     {
-        $this->applyResolve(static function (?Resolves $current) use ($action): Resolves {
+        $this->applyLoad(static function (?Loads $current) use ($action): Loads {
             if ($current === null) {
                 throw new RuntimeException(
-                    'policy() must follow resolves() — there is no record to authorize.'
+                    'policy() must follow loads() — there is no record to authorize.'
                 );
             }
-            return new Resolves($current->record, $action, $current->param);
+            return new Loads($current->record, $action, $current->param);
         });
 
         return $this;
     }
 
     /**
-     * Apply a mutation to the last route's resolve metadata.
+     * Apply a mutation to the last route's load metadata.
      *
-     * @param callable(?Resolves): Resolves $mutator
+     * @param callable(?Loads): Loads $mutator
      */
-    private function applyResolve(callable $mutator): void
+    private function applyLoad(callable $mutator): void
     {
         if ($this->lastRoute === null) {
-            throw new RuntimeException('resolves()/policy() must follow a route declaration.');
+            throw new RuntimeException('loads()/policy() must follow a route declaration.');
         }
 
         $method = $this->lastRoute['method'];
         $index = $this->lastRoute['index'];
-        $current = $this->routes[$method][$index]['resolve'] ?? null;
+        $current = $this->routes[$method][$index]['load'] ?? null;
 
-        $this->routes[$method][$index]['resolve'] = $mutator($current);
+        $this->routes[$method][$index]['load'] = $mutator($current);
     }
 
     /**

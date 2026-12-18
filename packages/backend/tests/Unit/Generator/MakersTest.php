@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Handlr\Generator\GeneratedFile;
 use Handlr\Generator\MakerInterface;
 use Handlr\Generator\Makers\MigrationMaker;
+use Handlr\Generator\Makers\RecordMaker;
 use Handlr\Generator\Makers\ScaffoldMaker;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Input\InputArgument;
@@ -65,7 +66,7 @@ it('names the table in a create-table migration', function (string $name) {
 
     expect($file->content)
         ->toContain('CREATE TABLE IF NOT EXISTS `widgets`')
-        ->toContain('DROP TABLE IF EXISTS `widgets`');
+        ->not->toContain('function down(');
     expect(basename($file->path))->toEndWith('_create_widgets_table.php');
     expectValidPhp($file);
 })->with(['create_widgets_table', 'CreateWidgetsTable']);
@@ -112,4 +113,37 @@ it('skips the pipe and test for --event-only', function () {
     $files = runMaker(new ScaffoldMaker(), ['name' => 'Widgets/WidgetCreated', '--event-only' => true], $this->cwd);
 
     expect($files)->toHaveCount(2);
+});
+
+// ── make:record ──
+
+it('documents columns with @property, never real public properties', function () {
+    [$file] = runMaker(new RecordMaker(), ['name' => 'Widgets/WidgetRecord'], $this->cwd);
+
+    expect($file->content)
+        ->toContain('@property string $name')
+        ->toContain('protected array $readOnly')
+        ->not->toContain('$computed')
+        ->not->toMatch('/^\s*(\/\/\s*)?public\s+\??\w+\s+\$/m');
+    expectValidPhp($file);
+});
+
+it('scaffolds an input that extends ValidatedInput and runs', function () {
+    $files = runMaker(new ScaffoldMaker(), ['name' => 'Gadgets/ListGadgets'], $this->cwd);
+    $input = $files[0];
+
+    expect($input->content)->toContain('extends ValidatedInput');
+
+    $tmp = tempnam(sys_get_temp_dir(), 'input') . '.php';
+    file_put_contents($tmp, $input->content);
+    require $tmp;
+    unlink($tmp);
+
+    $validator = new Handlr\Validation\Validator(
+        new Handlr\Validation\Rules\RuleValidatorFactory(),
+        new Handlr\Validation\Sanitizers\SanitizerFactory(),
+    );
+    $generated = new App\Gadgets\ListGadgets\ListGadgetsInput([], $validator);
+
+    expect($generated->validate())->toBe([]);
 });

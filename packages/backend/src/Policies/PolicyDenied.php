@@ -12,7 +12,7 @@ use Throwable;
  * Thrown by {@see Decision::orDeny()} when a policy denies an action.
  *
  * Extends RequestException (default 403) so the global ErrorPipe renders it
- * wherever a policy is consulted — inside a resolve pipe or directly in a
+ * wherever a policy is consulted — inside LoadRecordPipe or directly in a
  * handler.
  */
 class PolicyDenied extends RequestException

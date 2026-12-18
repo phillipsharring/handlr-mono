@@ -1,6 +1,13 @@
 # Events & Listeners
 
-Events let one action trigger others without the acting code knowing who's listening.
+An **event** is a message that something happened: "a user signed up". **Listeners**
+react to it: send the welcome email, start the trial. The code that signed the user up
+doesn't know who's listening, so you can add a reaction without touching it.
+
+Handlr's events are **synchronous**: listeners run right away, in the same request.
+There are no queued events *yet*: running a listener later, in a background job, is on
+the way, and nothing about listeners being plain handlers stands in its way.
+
 A **Listener** is just a [Handler](./concepts#handler) registered on an event name —
 same interface, typically returns `null`. That reuse is the whole design: business
 logic written for an HTTP request runs unchanged as an event listener.
@@ -15,7 +22,7 @@ $events->register('checklist.item.checked', $markCompletedListener);
 $events->dispatch('checklist.item.checked', $input);
 ```
 
-`dispatch()` (aliased `dispatchNow()`) runs each registered listener synchronously,
+`dispatch()` runs each registered listener synchronously,
 in registration order, passing the same input a handler would receive.
 
 ## Registering listeners

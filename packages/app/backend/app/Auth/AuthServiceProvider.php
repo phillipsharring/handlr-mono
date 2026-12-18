@@ -14,8 +14,8 @@ use App\Auth\Logout\GetLogout;
 use App\Auth\PasswordReset\PostForgotPassword;
 use App\Auth\PasswordReset\PostResetPassword;
 use App\Auth\Signup\PostSignup;
-use Handlr\Auth\AuthContext;
-use Handlr\Auth\PermissionsProviderInterface;
+use Handlr\Authentication\CurrentUser;
+use Handlr\Permissions\PermissionsProviderInterface;
 use Handlr\Core\Routes\Router;
 use Handlr\Core\ServiceProvider;
 
@@ -35,7 +35,7 @@ class AuthServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->container->singleton(AuthContext::class);
+        $this->container->singleton(CurrentUser::class);
         $this->container->bind(PermissionsProviderInterface::class, UserPermissionsQuery::class);
     }
 

@@ -21,6 +21,7 @@
         "src",
         "bin",
         "README.md",
+        "llms.txt",
         "CHANGELOG.md",
         "LICENSE",
         "handlr.png"

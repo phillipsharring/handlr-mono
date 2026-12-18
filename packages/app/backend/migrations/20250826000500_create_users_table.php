@@ -27,9 +27,4 @@ class Migration_20250826000500_CreateUsersTable extends BaseMigration
         SQL;
         $this->db->execute($sql);
     }
-
-    public function down(): void
-    {
-        $this->db->execute("DROP TABLE IF EXISTS `users`;");
-    }
 }

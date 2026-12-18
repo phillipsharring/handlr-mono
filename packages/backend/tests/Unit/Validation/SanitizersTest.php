@@ -9,7 +9,6 @@ use Handlr\Validation\Sanitizers\FloatSanitizer;
 use Handlr\Validation\Sanitizers\BoolSanitizer;
 use Handlr\Validation\Sanitizers\EmailSanitizer;
 use Handlr\Validation\Sanitizers\UrlSanitizer;
-use Handlr\Validation\Sanitizers\OutputSanitizer;
 use Handlr\Validation\ValidationException;
 
 // --- StringSanitizer -----------------------------------------------------
@@ -61,31 +60,6 @@ it('email: trims but does not change case', function () {
 
 it('url: removes illegal characters', function () {
     expect((new UrlSanitizer())->sanitize('https://a.com/x y'))->toBe('https://a.com/xy');
-});
-
-// --- OutputSanitizer (context escaping) ----------------------------------
-
-it('output html: escapes quotes and angle brackets', function () {
-    expect(OutputSanitizer::html('<a href="x">'))
-        ->toBe('&lt;a href=&quot;x&quot;&gt;');
-});
-
-it('output url: raw-url-encodes', function () {
-    expect(OutputSanitizer::url('a b&c'))->toBe('a%20b%26c');
-});
-
-it('output js: backslash-escapes quotes', function () {
-    expect(OutputSanitizer::js('he said "hi"'))->toBe('he said \\"hi\\"');
-});
-
-it('output pdf: normalizes smart quotes and strips non-ASCII', function () {
-    // U+201C/U+201D curly quotes -> straight; emoji stripped
-    $in = "\xE2\x80\x9Chi\xE2\x80\x9D\xF0\x9F\x98\x80";
-    expect(OutputSanitizer::pdf($in))->toBe('"hi"');
-});
-
-it('output pdf: maps recursively over arrays', function () {
-    expect(OutputSanitizer::pdf(["a\xF0\x9F\x98\x80", 'b']))->toBe(['a', 'b']);
 });
 
 // --- SanitizerFactory ----------------------------------------------------

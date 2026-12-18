@@ -1,5 +1,9 @@
 # CLI & Makers
 
+The **command line** is where you do the jobs that aren't web requests: generating
+starting files for new code (the **makers**), running migrations, loading seed data.
+Every project repeats these jobs constantly, so the framework ships them.
+
 Handlr ships Symfony Console entrypoints for the repetitive parts — scaffolding code,
 running migrations, seeding. You don't call them directly, and **there is no global
 `handlr` binary.** The [app skeleton](/getting-started/installation) wires each one as a
@@ -80,11 +84,8 @@ Stubs live under `stubs/`.
 Driven by the `MigrationRunner`, wired as composer scripts:
 
 ```bash
-# run the next batch of pending migrations (up 1)
+# run every pending migration, as one batch
 composer run migrate
-
-# roll back the last batch
-composer run migrate:rollback
 
 # drop everything and re-run from scratch
 composer run migrate:fresh
@@ -94,6 +95,9 @@ Migration files are `{timestamp}_{desc}.php`. The runner tracks applied files in
 `migrations` table (batch / file / ran_at). Paths from every provider's
 `migrationPaths()` are merged and **sorted by timestamp**, so a provider's migrations
 interleave with the app's in chronological order.
+
+Migrations only go forward: there's no rollback. See
+[Migrations only go forward](./migrations#migrations-only-go-forward).
 
 ## Seeding
 

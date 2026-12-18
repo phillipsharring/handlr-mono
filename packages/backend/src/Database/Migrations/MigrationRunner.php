@@ -13,8 +13,12 @@ use RuntimeException;
  * Runs and tracks database migrations.
  *
  * Migrations are PHP files in the migrations directory. Each file defines a class
- * extending BaseMigration with `up()` and `down()` methods. The runner tracks
- * applied migrations in a `migrations` table with batch numbers for rollback.
+ * extending BaseMigration with an `up()` method. The runner records each
+ * applied migration, and the batch it ran in, in a `migrations` table.
+ *
+ * Migrations only go forward: there's no rollback. To change a schema that has
+ * shipped, write a new migration. While developing, edit the migration and
+ * rebuild with fresh().
  *
  * ## File Naming Convention
  *
@@ -30,17 +34,11 @@ use RuntimeException;
  * ```php
  * $runner = new MigrationRunner($db, '/path/to/migrations');
  *
- * // Run all pending migrations (single batch)
+ * // Run all pending migrations, as one batch
  * $runner->migrate();
  *
- * // Run migrations one at a time (each gets its own batch number)
- * $runner->migrate(stepWise: true);
- *
- * // Rollback the last batch
- * $runner->rollback();
- *
- * // Rollback the last 3 batches
- * $runner->rollback(3);
+ * // Drop every table, then run every migration
+ * $runner->fresh();
  * ```
  *
  * @see BaseMigration
@@ -108,11 +106,9 @@ class MigrationRunner
     }
 
     /**
-     * Run all pending migrations.
-     *
-     * @param bool $stepWise If true, each migration gets its own batch number
+     * Run all pending migrations, as one batch.
      */
-    public function migrate(bool $stepWise = false): void
+    public function migrate(): void
     {
         $appliedMigrations = array_map(static fn(array $row) => ($row['file']), $this->getAppliedMigrations());
         $filteredFiles = $this->collectMigrationFiles();
@@ -134,10 +130,6 @@ class MigrationRunner
             $migration->up();
 
             $this->recordMigration($nextBatch, $file);
-
-            if ($stepWise) {
-                $nextBatch++;
-            }
         }
     }
 
@@ -163,39 +155,6 @@ class MigrationRunner
         $this->ensureMigrationsTableExists();
         $this->log('Running all migrations...');
         $this->migrate();
-    }
-
-    /**
-     * Rollback migrations by batch count.
-     *
-     * @param int $steps Number of batches to rollback (default: 1)
-     */
-    public function rollback(int $steps = 1): void
-    {
-        $maxBatch = $this->getMaxBatch();
-        $minBatch = max($maxBatch - $steps, 0);
-
-        $appliedMigrations = array_reverse($this->getAppliedMigrations());
-        $rollbackMigrations = array_filter(
-            $appliedMigrations,
-            static fn(array $row): bool => ($row['batch'] > $minBatch)
-        );
-        $migrationFiles = array_map(static fn(array $row) => ($row['file']), $rollbackMigrations);
-
-        if (empty($migrationFiles)) {
-            $this->log('Nothing to rollback.');
-            return;
-        }
-
-        foreach ($migrationFiles as $file) {
-            $className = $this->loadMigration($file);
-            $migration = new $className($this->db);
-
-            $this->log("Rolling back migration: $className");
-            $migration->down();
-
-            $this->removeMigrationRecord($file);
-        }
     }
 
     private function getAppliedMigrations(): array
@@ -288,11 +247,6 @@ class MigrationRunner
     private function recordMigration(int $nextBatch, string $file): void
     {
         $this->db->execute('INSERT INTO `migrations` (`batch`, `file`) VALUES (?, ?)', [$nextBatch, $file]);
-    }
-
-    private function removeMigrationRecord(string $file): void
-    {
-        $this->db->execute('DELETE FROM `migrations` WHERE `file` = ?', [$file]);
     }
 
     private function log(string $message): void

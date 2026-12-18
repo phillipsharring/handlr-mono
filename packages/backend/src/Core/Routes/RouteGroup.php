@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Handlr\Core\Routes;
 
 use Handlr\Policies\PolicyAction;
-use Handlr\Resolution\Resolves;
+use Handlr\RecordLoading\Loads;
 use RuntimeException;
 
 /**
@@ -57,11 +57,11 @@ final class RouteGroup
     private array $pipes;
 
     /**
-     * Group-level resolve/policy default, inherited by every route added to this
+     * Group-level loads/policy default, inherited by every route added to this
      * group (and by nested groups) unless the route overrides it. Set by calling
-     * resolves()/policy() on the group *before* adding any route.
+     * loads()/policy() on the group *before* adding any route.
      */
-    private ?Resolves $resolveDefault = null;
+    private ?Loads $loadDefault = null;
 
     /** @var bool Whether a route has been registered directly on this group yet. */
     private bool $hasAddedRoute = false;
@@ -107,8 +107,8 @@ final class RouteGroup
         $prefix = $this->joinPaths($this->prefix, $prefix);
         $pipes = array_merge($this->pipes, $pipes);
         $child = new self($this->router, $prefix, $pipes, $this);
-        // Nested groups inherit this group's resolve/policy default.
-        $child->resolveDefault = $this->resolveDefault;
+        // Nested groups inherit this group's loads/policy default.
+        $child->loadDefault = $this->loadDefault;
         return $child;
     }
 
@@ -194,10 +194,10 @@ final class RouteGroup
      *     $group->get('/users', [ListUsersHandler::class]);
      *     $group->get('/users/{id}', [GetUserHandler::class]);
      */
-    public function get(string $path, array $pipes, ?Resolves $resolve = null): self
+    public function get(string $path, array $pipes, ?Loads $load = null): self
     {
         $this->hasAddedRoute = true;
-        $this->router->get($this->joinPaths($this->prefix, $path), array_merge($this->pipes, $pipes), $resolve ?? $this->resolveDefault);
+        $this->router->get($this->joinPaths($this->prefix, $path), array_merge($this->pipes, $pipes), $load ?? $this->loadDefault);
         return $this;
     }
 
@@ -211,10 +211,10 @@ final class RouteGroup
      * @example
      *     $group->post('/users', [ValidateUserPipe::class, CreateUserHandler::class]);
      */
-    public function post(string $path, array $pipes, ?Resolves $resolve = null): self
+    public function post(string $path, array $pipes, ?Loads $load = null): self
     {
         $this->hasAddedRoute = true;
-        $this->router->post($this->joinPaths($this->prefix, $path), array_merge($this->pipes, $pipes), $resolve ?? $this->resolveDefault);
+        $this->router->post($this->joinPaths($this->prefix, $path), array_merge($this->pipes, $pipes), $load ?? $this->loadDefault);
         return $this;
     }
 
@@ -228,10 +228,10 @@ final class RouteGroup
      * @example
      *     $group->patch('/users/{id}', [ValidateUserPipe::class, UpdateUserHandler::class]);
      */
-    public function patch(string $path, array $pipes, ?Resolves $resolve = null): self
+    public function patch(string $path, array $pipes, ?Loads $load = null): self
     {
         $this->hasAddedRoute = true;
-        $this->router->patch($this->joinPaths($this->prefix, $path), array_merge($this->pipes, $pipes), $resolve ?? $this->resolveDefault);
+        $this->router->patch($this->joinPaths($this->prefix, $path), array_merge($this->pipes, $pipes), $load ?? $this->loadDefault);
         return $this;
     }
 
@@ -245,39 +245,39 @@ final class RouteGroup
      * @example
      *     $group->delete('/users/{id}', [DeleteUserHandler::class]);
      */
-    public function delete(string $path, array $pipes, ?Resolves $resolve = null): self
+    public function delete(string $path, array $pipes, ?Loads $load = null): self
     {
         $this->hasAddedRoute = true;
-        $this->router->delete($this->joinPaths($this->prefix, $path), array_merge($this->pipes, $pipes), $resolve ?? $this->resolveDefault);
+        $this->router->delete($this->joinPaths($this->prefix, $path), array_merge($this->pipes, $pipes), $load ?? $this->loadDefault);
         return $this;
     }
 
     /**
-     * Declare a resolve/policy binding. Called BEFORE any route in the group, it
+     * Declare which record the group's routes load. Called BEFORE any route in the group, it
      * sets a group-level default inherited by every route in the group (and nested
      * groups) unless overridden. Called AFTER a route, it attaches to that route.
      * Chain policy() to also authorize.
      *
-     * @param class-string $record The record type to resolve and bind.
+     * @param class-string $record The record type to load and bind.
      * @param string       $param  Route param holding the id (default 'id').
      * @return self Fluent interface — continue declaring routes in this group.
      */
-    public function resolves(string $record, string $param = 'id'): self
+    public function loads(string $record, string $param = 'id'): self
     {
         if ($this->hasAddedRoute) {
             // A route was just declared on this group — attach to it (per-route).
-            $this->router->resolves($record, $param);
+            $this->router->loads($record, $param);
         } else {
             // No route yet — this is a group-level default inherited by the
             // group's routes (and nested groups) unless they override it.
-            $this->resolveDefault = new Resolves($record, $this->resolveDefault?->action, $param);
+            $this->loadDefault = new Loads($record, $this->loadDefault?->action, $param);
         }
         return $this;
     }
 
     /**
      * Declare the policy action to consult for the most recently registered
-     * route. Must follow resolves().
+     * route. Must follow loads().
      *
      * @return self Fluent interface.
      */
@@ -286,10 +286,10 @@ final class RouteGroup
         if ($this->hasAddedRoute) {
             $this->router->policy($action);
         } else {
-            if ($this->resolveDefault === null) {
-                throw new RuntimeException('policy() on a group must follow resolves().');
+            if ($this->loadDefault === null) {
+                throw new RuntimeException('policy() on a group must follow loads().');
             }
-            $this->resolveDefault = new Resolves($this->resolveDefault->record, $action, $this->resolveDefault->param);
+            $this->loadDefault = new Loads($this->loadDefault->record, $action, $this->loadDefault->param);
         }
         return $this;
     }

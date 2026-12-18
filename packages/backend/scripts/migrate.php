@@ -3,8 +3,9 @@
 /**
  * Database Migration CLI Script
  *
- * Runs or rolls back database migrations using MigrationRunner. Migrations
- * live in `{app_root}/migrations/` and are tracked in a `migrations` table.
+ * Runs database migrations using MigrationRunner. Migrations live in
+ * `{app_root}/migrations/` (plus any provider migration paths) and are tracked
+ * in a `migrations` table. They only go forward: there's no rollback.
  *
  * ## Usage
  *
@@ -12,15 +13,8 @@
  * # Run all pending migrations
  * php scripts/migrate.php up
  *
- * # Run migrations one at a time (step-wise)
- * php scripts/migrate.php up step
- *
- * # Rollback the last batch
- * php scripts/migrate.php down
- * php scripts/migrate.php rollback
- *
- * # Rollback multiple batches
- * php scripts/migrate.php down 3
+ * # Drop every table and run every migration (development only)
+ * php scripts/migrate.php fresh
  * ```
  *
  * ## Creating Migrations
@@ -59,9 +53,8 @@ class MigrateCommand extends Command
     {
         $this
             ->setName('migrate')
-            ->setDescription('Run or rollback database migrations.')
-            ->addArgument('action', InputArgument::REQUIRED, 'Action to perform: up, down, rollback, fresh, help')
-            ->addArgument('batches', InputArgument::OPTIONAL, 'Number of batches or "step" for step-wise migration');
+            ->setDescription('Run database migrations.')
+            ->addArgument('action', InputArgument::REQUIRED, 'Action to perform: up, fresh, help');
     }
 
     /**
@@ -70,14 +63,8 @@ class MigrateCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $action = $input->getArgument('action');
-        $batches = $input->getArgument('batches') ?? 1;
-        $stepWise = $action === 'up' && $batches === 'step';
-        $batches = $stepWise ? $batches : (int) $batches;
 
-        if (
-            !in_array($action, ['up', 'down', 'rollback', 'fresh', 'help'], true)
-            || ($action === 'down' && $batches === 'step')
-        ) {
+        if (!in_array($action, ['up', 'fresh', 'help'], true)) {
             return $this->displayHelp($output, true);
         }
 
@@ -130,10 +117,8 @@ class MigrateCommand extends Command
         $runner = new MigrationRunner($db, $migrationPaths);
 
         match ($action) {
-            'up'       => $runner->migrate($stepWise),
-            'down',
-            'rollback' => $runner->rollback($batches),
-            'fresh'    => $runner->fresh(),
+            'up'    => $runner->migrate(),
+            'fresh' => $runner->fresh(),
         };
 
         return Command::SUCCESS;
@@ -151,17 +136,16 @@ Migration script
 ----------------
 
 Usage:
-php scripts/migrate.php [action] [batches]
+php scripts/migrate.php [action]
 
 Arguments:
-  action   Action to perform: up, down, rollback, fresh, help
-  batches  Integer >= 1 (default: 1), or "step" for step-wise migration
+  action   up (run pending migrations), fresh (drop every table, run them all), help
+
+Migrations only go forward; there's no rollback. To change a shipped schema,
+write a new migration.
 
 Examples:
   php scripts/migrate.php up
-  php scripts/migrate.php up step
-  php scripts/migrate.php down
-  php scripts/migrate.php down 2
   php scripts/migrate.php fresh
 
 HELP);

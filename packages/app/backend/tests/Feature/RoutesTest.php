@@ -36,9 +36,9 @@ use App\Profile\PatchUpdateEmail;
 use App\Profile\PatchUpdatePassword;
 use App\Profile\PatchUpdateUsername;
 use App\Profile\ProfileServiceProvider;
-use Handlr\Auth\Pipes\RequireAuthPipe;
-use Handlr\Auth\Pipes\SessionAuthPipe;
-use Handlr\Auth\Pipes\StartSessionPipe;
+use Handlr\Authentication\Pipes\RequireLoginPipe;
+use Handlr\Authentication\Pipes\LoadCurrentUserPipe;
+use Handlr\Session\StartSessionPipe;
 use Handlr\Core\Kernel;
 use Handlr\Core\Routes\Router;
 use Handlr\Csrf\CorsPipe;
@@ -66,7 +66,7 @@ const STACK_SESSION_FULL = [
     VerifyOriginPipe::class,
     StartSessionPipe::class,
     RememberMePipe::class,
-    SessionAuthPipe::class,
+    LoadCurrentUserPipe::class,
     CheckBlockedPipe::class,
     EnsureCsrfTokenPipe::class,
     VerifyCsrfTokenPipe::class,
@@ -74,7 +74,7 @@ const STACK_SESSION_FULL = [
 
 const STACK_AUTHED = [
     ...STACK_SESSION_FULL,
-    RequireAuthPipe::class,
+    RequireLoginPipe::class,
 ];
 
 /**

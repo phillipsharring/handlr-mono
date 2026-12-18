@@ -21,9 +21,14 @@ sets up both sides. The result is two sibling directories:
 
 ```
 my-project/
-├── backend/      # the Handlr PHP app — app/, bootstrap.php, config, migrations, public/
-└── frontend/     # the Vite app — content/, src/, site.config.js, vite.config.js
+├── backend/
+└── frontend/
 ```
+
+| Path | What it's for |
+|---|---|
+| `backend/` | the Handlr PHP app: `app/`, `bootstrap.php`, config, migrations, `public/` |
+| `frontend/` | the Vite app: `content/`, `src/`, `site.config.js`, `vite.config.js` |
 
 The two are **siblings, not coupled by a package** — the frontend talks to the backend
 over HTTP, which is what lets a Tailwind `@source` in the frontend scan the backend's

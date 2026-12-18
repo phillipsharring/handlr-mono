@@ -26,7 +26,7 @@ Pair it with the [declarative response verbs](./declarative#form-responses-data-
 ## Rendering API responses with client-side templates
 
 An endpoint returns the standard [envelope](/backend/api-responses); a `<template>` on
-the page renders it. Two flavours:
+the page renders it. Two flavors:
 
 ### A single object
 
@@ -76,7 +76,7 @@ When a handler returns a `422` with a field-keyed `errors` map
 ([`validationError`](/backend/api-responses)), mark the form `data-form-errors="inline"`
 and the runtime renders each message next to its field (adding `.field-error` /
 `.field-error-text`, and a `.form-error-banner`); errors clear on focus. Without that
-attribute, a business-rule error message ([`invariantError`](/backend/api-responses))
+attribute, a business-rule error message ([`error`](/backend/api-responses))
 becomes a toast instead.
 
 ```html

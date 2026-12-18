@@ -17,10 +17,10 @@ class Presenter implements PresenterInterface
     /** @var array<string, mixed> Metadata to include in the response (pagination, totals, etc.) */
     protected array $meta = [];
 
-    /** @var string[] Whitelist of columns to include in output (excludes all others) */
+    /** @var string[] Allow list: the only columns to include in output */
     protected array $onlyColumns = [];
 
-    /** @var string[] Blacklist of columns to exclude from output */
+    /** @var string[] Deny list: columns to leave out of output */
     protected array $withoutColumns = [];
 
     /** {@inheritDoc} */
@@ -66,7 +66,7 @@ class Presenter implements PresenterInterface
 
 
     /**
-     * Whitelist specific columns to include in output.
+     * Allow list: include only these columns in the output.
      *
      * Only the specified columns will appear in the response data.
      * Mutually exclusive with without() - only() takes precedence.
@@ -84,7 +84,7 @@ class Presenter implements PresenterInterface
     }
 
     /**
-     * Blacklist specific columns to exclude from output.
+     * Deny list: leave these columns out of the output.
      *
      * All columns except the specified ones will appear in the response data.
      * Ignored if only() is also set.
@@ -124,7 +124,7 @@ class Presenter implements PresenterInterface
     }
 
     /** {@inheritDoc} */
-    public function invariantError(?string $message = null): array
+    public function error(?string $message = null): array
     {
         $response = ['status' => 'error'];
 

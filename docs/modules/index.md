@@ -14,14 +14,24 @@ on the backend, extra content dirs on the frontend.
 
 ```
 handlr-module-widgets/
-├── composer.json           # phillipsharring/handlr-module-widgets (backend half)
-├── package.json            # @phillipsharring/handlr-module-widgets (frontend half)
-├── app/                    # backend: WidgetsServiceProvider, handlers, table, record
-├── migrations/             # backend: schema the module owns
-├── pages/                  # frontend: HTML pages, routed like the app's own
-├── components/             # frontend: custom-tag templates
-└── src/index.js            # frontend: the module object (init, config, dir resolution)
+├── composer.json
+├── package.json
+├── app/
+├── migrations/
+├── pages/
+├── components/
+└── src/index.js
 ```
+
+| Path | Half | What it's for |
+|---|---|---|
+| `composer.json` | backend | `phillipsharring/handlr-module-widgets` |
+| `package.json` | frontend | `@phillipsharring/handlr-module-widgets` |
+| `app/` | backend | `WidgetsServiceProvider`, handlers, table, record |
+| `migrations/` | backend | the schema the module owns |
+| `pages/` | frontend | HTML pages, routed like the app's own |
+| `components/` | frontend | custom-tag templates |
+| `src/index.js` | frontend | the module object: init, config, dir resolution |
 
 ## Two halves, matching versions
 

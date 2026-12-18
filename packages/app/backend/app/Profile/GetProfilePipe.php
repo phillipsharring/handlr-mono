@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Profile;
 
-use Handlr\Auth\AuthContext;
+use Handlr\Authentication\CurrentUser;
 use App\Users\Data\UsersTable;
 use App\Users\Domain\UserRecord;
 use Handlr\Api\Presenter;
@@ -15,7 +15,7 @@ use Handlr\Pipes\Pipe;
 class GetProfilePipe implements Pipe
 {
     public function __construct(
-        private AuthContext $authContext,
+        private CurrentUser $currentUser,
         private UsersTable $users,
         private Presenter $presenter,
     ) {}
@@ -23,10 +23,10 @@ class GetProfilePipe implements Pipe
     public function handle(Request $request, Response $response, array $args, callable $next): Response
     {
         /** @var UserRecord|null $user */
-        $user = $this->users->findById($this->authContext->getUserId());
+        $user = $this->users->findById($this->currentUser->getUserId());
         if (!$user) {
             return $response->withStatus(Response::HTTP_NOT_FOUND)
-                ->withJson($this->presenter->invariantError('User not found.'));
+                ->withJson($this->presenter->error('User not found.'));
         }
 
         return $response->withStatus(Response::HTTP_OK)

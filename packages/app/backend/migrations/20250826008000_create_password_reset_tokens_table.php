@@ -27,9 +27,4 @@ class Migration_20250826008000_CreatePasswordResetTokensTable extends BaseMigrat
         SQL;
         $this->db->execute($sql);
     }
-
-    public function down(): void
-    {
-        $this->db->execute("DROP TABLE IF EXISTS `password_reset_tokens`;");
-    }
 }

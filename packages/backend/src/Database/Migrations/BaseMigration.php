@@ -10,7 +10,8 @@ use Handlr\Database\Db;
  * Base class for database migrations with helper methods.
  *
  * Extend this class when creating migrations. Use `$this->exec()` for SQL
- * statements and the helper methods to check schema state.
+ * statements and the helper methods to check schema state. Migrations only go
+ * forward, so there's no down(): change a shipped schema with a new migration.
  *
  * ## Example Migration
  *
@@ -27,11 +28,6 @@ use Handlr\Database\Db;
  *                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
  *             )
  *         ");
- *     }
- *
- *     public function down(): void
- *     {
- *         $this->exec("DROP TABLE IF EXISTS users");
  *     }
  * }
  * ```
@@ -52,8 +48,6 @@ abstract class BaseMigration implements MigrationInterface
     }
 
     abstract public function up(): void;
-
-    abstract public function down(): void;
 
     /** Execute a raw SQL statement */
     protected function exec(string $sql): void

@@ -7,8 +7,8 @@ namespace Handlr\Database\Migrations;
 /**
  * Contract for database migrations.
  *
- * Migrations modify the database schema. Each migration has an `up()` method
- * to apply changes and a `down()` method to reverse them.
+ * Migrations modify the database schema. Each one has an `up()` method that
+ * applies its change. There's no `down()`: migrations only go forward.
  *
  * @see BaseMigration For a base class with helper methods
  */
@@ -16,7 +16,4 @@ interface MigrationInterface
 {
     /** Apply the migration (create tables, add columns, etc.) */
     public function up(): void;
-
-    /** Reverse the migration (drop tables, remove columns, etc.) */
-    public function down(): void;
 }

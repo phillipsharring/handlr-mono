@@ -24,12 +24,32 @@ it.
 - `window.fetch` is patched to inject `X-CSRF-Token` on `/api/` requests.
 - An `htmx:configRequest` listener injects the same header on every HTMX request.
 
-If you make your own requests, use `apiFetch` (which sets the header, JSON-encodes, and
-captures a rotated token) or read the token yourself:
+If you make your own requests, use `apiFetch`. It sets the CSRF header, sends a plain
+object as JSON, asks for JSON back, and picks up a new token if the server rotated it:
+
+```js
+import { apiFetch } from '@phillipsharring/handlr-frontend';
+
+const response = await apiFetch('/api/checklists', {
+    method: 'POST',
+    body: { name: 'Groceries' },
+});
+const result = await response.json();
+```
+
+Or call `fetch()` yourself and set the header from the token:
 
 ```js
 import { getCsrfToken } from '@phillipsharring/handlr-frontend';
-fetch('/api/thing', { method: 'POST', headers: { 'X-CSRF-Token': getCsrfToken() } });
+
+await fetch('/api/checklists', {
+    method: 'POST',
+    headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': getCsrfToken(),
+    },
+    body: JSON.stringify({ name: 'Groceries' }),
+});
 ```
 
 `setCsrfToken()` exists for API symmetry but is a **no-op** — the cookie is the source
@@ -38,7 +58,7 @@ of truth, managed by the backend.
 ## Backend pipes
 
 Three pipes cooperate, wired into the same [junctions](/backend/routing#junctions) as
-the session/auth pipes:
+the session and login pipes:
 
 - **`VerifyOriginPipe`** — for non-safe methods, checks the `Origin`/`Referer` host
   matches `Host`; a mismatch is a `403`. Absent headers (a bare `curl`) are allowed —
@@ -51,8 +71,15 @@ the session/auth pipes:
 
 ```php
 $router->group('/api', [CorsPipe::class, VerifyOriginPipe::class])
-    ->through([StartSessionPipe::class, SessionAuthPipe::class, EnsureCsrfTokenPipe::class])
-        ->through([VerifyCsrfTokenPipe::class, RequireAuthPipe::class])
+    ->through([
+        StartSessionPipe::class,
+        LoadCurrentUserPipe::class,
+        EnsureCsrfTokenPipe::class,
+    ])
+        ->through([
+            VerifyCsrfTokenPipe::class,
+            RequireLoginPipe::class,
+        ])
             ->junction('api.authed')
         ->end()
     ->end()
@@ -73,4 +100,4 @@ than hitting a dead end. See [Auth State](./auth-state).
 ## See also
 
 - [Auth State](./auth-state) — 401/403 interception on the client.
-- [Auth](/backend/auth) — the session pipes CSRF runs beside.
+- [Authentication](/backend/authentication): the session pipes CSRF runs beside.

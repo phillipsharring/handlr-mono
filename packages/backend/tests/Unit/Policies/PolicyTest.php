@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Handlr\Auth\AuthContext;
+use Handlr\Authentication\CurrentUser;
 use Handlr\Policies\Decision;
 use Handlr\Policies\Policy;
 use Handlr\Policies\PolicyAction;
@@ -26,7 +26,7 @@ class PolicyTestResource
  */
 class PolicyTestPolicy implements Policy
 {
-    public function consult(AuthContext $actor, PolicyAction $action, object $resource): Decision
+    public function consult(CurrentUser $actor, PolicyAction $action, object $resource): Decision
     {
         assert($resource instanceof PolicyTestResource);
         $isOwner = $resource->ownerId === $actor->getUserId();
@@ -41,9 +41,9 @@ class PolicyTestPolicy implements Policy
     }
 }
 
-function actorWithId(?string $id): AuthContext
+function actorWithId(?string $id): CurrentUser
 {
-    $ctx = new AuthContext();
+    $ctx = new CurrentUser();
     if ($id !== null) {
         $ctx->setUserId($id);
     }

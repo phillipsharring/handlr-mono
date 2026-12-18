@@ -12,20 +12,34 @@ composer create-project phillipsharring/handlr-app my-app
 
 ```
 backend/
-├── app/                 # your code, one folder per feature
-│   ├── config.php       # app config, including the list of service providers
-│   └── routes.php       # the junctions: shared pipe stacks that routes attach to
-├── bootstrap.php        # loads .env and config, builds the container
-├── migrations/          # the database schema
-├── seeds/               # starter data (two users: admin@example.com and user@example.com)
-├── tests/               # Pest tests
-└── public/              # the web entry point
+├── app/
+│   ├── config.php
+│   └── routes.php
+├── bootstrap.php
+├── migrations/
+├── seeds/
+├── tests/
+└── public/
 
 frontend/
-├── content/pages/       # one HTML file per page
-├── content/layouts/     # page shells: base and admin
-└── src/                 # the JavaScript entry
+├── content/pages/
+├── content/layouts/
+└── src/
 ```
+
+| Path | What it's for |
+|---|---|
+| `backend/app/` | your code, one folder per feature |
+| `backend/app/config.php` | app config, including the list of service providers |
+| `backend/app/routes.php` | the junctions: shared pipe stacks that routes attach to |
+| `backend/bootstrap.php` | loads `.env` and config, builds the container |
+| `backend/migrations/` | the database schema |
+| `backend/seeds/` | starter data: two users, `admin@example.com` and `user@example.com` |
+| `backend/tests/` | Pest tests |
+| `backend/public/` | the web entry point |
+| `frontend/content/pages/` | one HTML file per page |
+| `frontend/content/layouts/` | page shells: `base` and `admin` |
+| `frontend/src/` | the JavaScript entry |
 
 ## 0. Point it at a database
 
@@ -86,18 +100,23 @@ CREATE TABLE IF NOT EXISTS `widgets` (
 )
 ```
 
-**The record** gets a property for each column you added:
+**The record** lists each column you added as an `@property` line in its docblock:
 
 ```php
 // app/Widgets/WidgetRecord.php
+/**
+ * @property string $name
+ */
 class WidgetRecord extends Record
 {
     protected bool $useUuid = true;
-
-    public string $name;
     // ...
 }
 ```
+
+Only the docblock, not a real `public string $name;`. The values live inside the base
+`Record`, and a real property would hide them: reading it throws, and a value you set on
+it never gets saved. See [Database](/backend/database#record).
 
 **The seed** adds three widgets:
 

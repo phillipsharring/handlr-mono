@@ -83,3 +83,19 @@ class NonUuidRecord extends Record
 {
     protected bool $useUuid = false;
 }
+
+// ── read-only columns ──
+
+it('reads read-only columns but leaves them out of the persistable array', function () {
+    $record = new class (['name' => 'Groceries', 'item_count' => '3']) extends Record {
+        protected array $readOnly = ['item_count'];
+        protected array $casts = ['item_count' => 'int'];
+    };
+
+    expect($record->item_count)->toBe(3);
+    expect($record->toArray())->toHaveKey('item_count');
+    expect($record->toPersistableArray())
+        ->toHaveKey('name')
+        ->not->toHaveKey('item_count');
+    expect($record->readOnlyColumns())->toBe(['item_count']);
+});

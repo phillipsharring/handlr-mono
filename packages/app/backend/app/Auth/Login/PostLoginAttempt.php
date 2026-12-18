@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Auth\Login;
 
-use Handlr\Auth\AuthorizationService;
+use Handlr\Permissions\PermissionService;
 use Handlr\Handlers\ValidatedInputFactory;
 use Handlr\Api\Presenter;
 use Handlr\Core\Request;
@@ -18,7 +18,7 @@ class PostLoginAttempt implements Pipe
         private readonly LoginHandler $handler,
         private readonly ValidatedInputFactory $factory,
         private readonly Presenter $presenter,
-        private readonly AuthorizationService $authService
+        private readonly PermissionService $authService
     ) {}
 
     /**
@@ -42,7 +42,7 @@ class PostLoginAttempt implements Pipe
         $result = $this->handler->handle($input);
         if (!$result?->success) {
             return $response->withStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
-                ->withJson($this->presenter->invariantError($result->errors[0] ?? null));
+                ->withJson($this->presenter->error($result->errors[0] ?? null));
         }
 
         $redirectUrl = $this->determineRedirectUrl();

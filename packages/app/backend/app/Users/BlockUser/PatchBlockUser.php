@@ -36,7 +36,7 @@ class PatchBlockUser implements Pipe
         $user = $this->table->findById($input->id);
         if (!$user) {
             return $response->withStatus(Response::HTTP_NOT_FOUND)
-                ->withJson($this->presenter->invariantError('User not found.'));
+                ->withJson($this->presenter->error('User not found.'));
         }
 
         $body = $request->getParsedBody();

@@ -15,7 +15,7 @@ use Symfony\Component\Console\Input\InputOption;
  *
  * Creates a typed Record class extending Handlr\Database\Record with
  * properties for each column and optional configuration for casts,
- * UUID columns, and computed columns.
+ * UUID columns, and read-only columns.
  *
  * ## Usage
  *

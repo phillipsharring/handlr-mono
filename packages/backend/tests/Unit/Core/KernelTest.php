@@ -83,3 +83,51 @@ it('falls back to CookieTransport when nothing registered a SessionTransport', f
 
     expect($container->get(SessionTransport::class))->toBeInstanceOf(CookieTransport::class);
 });
+
+// ── Session storage ──
+
+function kernelSessionFor(Container $container): void
+{
+    $class = new ReflectionClass(Kernel::class);
+    $kernel = $class->newInstanceWithoutConstructor();
+    $class->getProperty('container')->setValue($kernel, $container);
+    $class->getMethod('registerSession')->invoke($kernel);
+}
+
+final class KernelTestSessionHandler implements
+    SessionHandlerInterface,
+    SessionIdInterface,
+    SessionUpdateTimestampHandlerInterface
+{
+    public function create_sid(): string { return bin2hex(random_bytes(16)); }
+    public function validateId(string $id): bool { return true; }
+    public function updateTimestamp(string $id, string $data): bool { return true; }
+    public function open(string $path, string $name): bool { return true; }
+    public function close(): bool { return true; }
+    public function read(string $id): string|false { return ''; }
+    public function write(string $id, string $data): bool { return true; }
+    public function destroy(string $id): bool { return true; }
+    public function gc(int $max_lifetime): int|false { return 0; }
+}
+
+it('stores sessions with the SessionHandlerInterface an app registered', function () {
+    // No Db is registered: if the Kernel fell back to DatabaseSessionDriver, it
+    // would need one and fail.
+    $container = new Container();
+    $container->singleton(SessionHandlerInterface::class, new KernelTestSessionHandler());
+
+    kernelSessionFor($container);
+
+    expect($container->get(Handlr\Session\SessionInterface::class))
+        ->toBeInstanceOf(Handlr\Session\Session::class);
+});
+
+it('keeps a whole SessionInterface an app registered', function () {
+    $container = new Container();
+    $session = new Handlr\Session\Session(new KernelTestSessionHandler());
+    $container->singleton(Handlr\Session\SessionInterface::class, $session);
+
+    kernelSessionFor($container);
+
+    expect($container->get(Handlr\Session\SessionInterface::class))->toBe($session);
+});

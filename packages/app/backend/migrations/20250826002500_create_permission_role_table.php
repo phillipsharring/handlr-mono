@@ -22,9 +22,4 @@ class Migration_20250826002500_CreatePermissionRoleTable extends BaseMigration
         SQL;
         $this->exec($sql);
     }
-
-    public function down(): void
-    {
-        $this->exec('DROP TABLE IF EXISTS `permission_role`;');
-    }
 }

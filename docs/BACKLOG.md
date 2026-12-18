@@ -132,3 +132,70 @@ niceties; the reuselists app has the config keys but the skeleton never got them
 ADR text sketches `packages/{backend,frontend,build,skeleton,site}`; the repo shipped
 `skeleton -> app` and `site -> static`. Worth a one-line "as-built" correction in the
 ADR someday. Not urgent.
+
+## Router: check resolve/policy wiring when the routes load (added 2026-12-14)
+
+Most route-authorization mistakes already fail loud at boot: a misspelled action enum
+case ("Undefined constant"), a non-`PolicyAction` argument (`TypeError`), and
+`->policy()` with no `->loads()` before it. The rest only surface on the first request
+to the affected route:
+
+- **Record not registered.** `->loads(WidgetRecord::class)` with no
+  `RecordRegistry::for(WidgetRecord::class, ...)` in any provider's `boot()`:
+  `LoadRecordPipe` throws "No resolution registered for ..." (500).
+- **Action without a policy.** The route declares `->policy(...)` but the record was
+  registered with no policy: "declares a policy action but no policy is registered" (500).
+- **Param name mismatch (the quiet one).** The route path uses `{checklist_id}` but
+  `->loads(ChecklistRecord::class)` reads `id` by default. `LoadRecordPipe` finds no `id`
+  and throws `RecordNotFound`, so the caller gets a **404** that looks like "no such
+  record" instead of "this route is wired wrong".
+
+All three are visible from the route table plus the registry, so check them once after
+the providers have booted and the routes have loaded: for every route with a `Loads`
+spec, confirm the record is registered, that a route with an action has a policy to send
+it to, and that `spec->param` is one of the route's path params. Throw on the first
+problem, the way an unknown junction name does. Roughly 30 lines in the router plus tests.
+
+Related, worth a look in the same pass: a route that calls its own `->loads(Other::class)`
+inside a group with a policy default keeps the group's action (`Router::loads()` carries
+`$current?->action`), so `Other`'s policy receives an action from a different enum. Either
+drop the inherited action when the record changes, or throw and make the route say
+`->policy(...)` itself.
+
+## Record: apply scalar casts in `toArray()` (added 2026-12-17)
+
+`$casts` only run in `__get`, so `toArray()` (and the JSON a handler returns) carries
+values as the database driver stored them: an `int`-cast `item_count` goes out as `"3"`.
+`toPersistableArray()` must stay raw (PDO can't bind a `DateTime`), but `toArray()` could
+apply the scalar casts (`int`, `float`, `bool`, `string`) and leave `date` columns as
+strings, since a `DateTime` JSON-encodes as an object. Changes API output, so it's a
+minor-version change with a CHANGELOG note.
+
+## Record: closure-based computed values? Probably not (added 2026-12-17)
+
+`$computed` was renamed `$readOnly` in 0.21.0. That frees the name
+for values worked out in PHP, `$computed = ['full_name' => fn (self $r) => ...]`. Probably
+don't: a method already does this with no magic, and overriding `toArray()` puts it in the
+API without touching persistence (`toPersistableArray()` reads `$data` directly):
+
+```php
+public function fullName(): string { ... }
+
+public function toArray(): array
+{
+    return [...parent::toArray(), 'full_name' => $this->fullName()];
+}
+```
+
+Revisit only if a real case shows the method-plus-override pattern falling short. Don't
+reuse the `$computed` name right away: an app that missed the 0.21 rename would silently
+get a different meaning.
+
+## Seeder: `seed -- <name>` only looks in the app's `seeds/` (added 2026-12-17)
+
+Running one file (`composer run seed -- users`) builds the path from the app's `seeds/`
+folder only (`scripts/seed.php`, the `$specificFile` branch), so a seed file that comes
+from a provider's `seedPaths()` can't be run by name, only as part of a full `seed`. Look
+the name up across every seed folder with `SeedFiles::find()` instead: file names are
+already unique across folders, so the match is unambiguous (keep the "number prefix is
+optional" lookup, `users` finding `001_users.php`).

@@ -12,9 +12,8 @@
       "php -S localhost:8000 -t public"
     ],
     "test": "pest",
-    "migrate": "php ./vendor/phillipsharring/handlr-backend/scripts/migrate.php up 1",
+    "migrate": "php ./vendor/phillipsharring/handlr-backend/scripts/migrate.php up",
     "migrate:fresh": "php ./vendor/phillipsharring/handlr-backend/scripts/migrate.php fresh",
-    "migrate:rollback": "php ./vendor/phillipsharring/handlr-backend/scripts/migrate.php rollback",
     "seed": "php ./vendor/phillipsharring/handlr-backend/scripts/seed.php",
     "seed:fresh": "php ./vendor/phillipsharring/handlr-backend/scripts/seed.php --fresh",
     "dump-seeds": "php scripts/dump-seeds.php",

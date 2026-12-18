@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Handlr\Policies;
 
-use Handlr\Auth\AuthContext;
+use Handlr\Authentication\CurrentUser;
 
 /**
- * Answers "may this actor perform this action on this resource?".
+ * Answers "may this user perform this action on this resource?".
  *
  * One policy per resource type, action-dispatched — the actions over a single
  * resource share context (ownership, collaborators) and belong together. This
@@ -19,10 +19,10 @@ use Handlr\Auth\AuthContext;
  * {
  *     public function __construct(private CollaboratorsQuery $collaborators) {}
  *
- *     public function consult(AuthContext $actor, PolicyAction $action, object $resource): Decision
+ *     public function consult(CurrentUser $user, PolicyAction $action, object $resource): Decision
  *     {
  *         assert($resource instanceof ChecklistRecord && $action instanceof ChecklistAction);
- *         $uid = $actor->getUserId();
+ *         $uid = $user->getUserId();
  *         return match ($action) {
  *             ChecklistAction::Delete => $resource->ownedBy($uid)
  *                 ? Decision::grant() : Decision::deny('Only the owner may delete.'),
@@ -41,5 +41,5 @@ interface Policy
      *
      * @return Decision Grant, or deny with a reason.
      */
-    public function consult(AuthContext $actor, PolicyAction $action, object $resource): Decision;
+    public function consult(CurrentUser $user, PolicyAction $action, object $resource): Decision;
 }

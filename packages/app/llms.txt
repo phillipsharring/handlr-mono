@@ -24,9 +24,12 @@ cd frontend && npm run dev        # Vite on http://localhost:5173, proxies /api 
 
 Each package ships its own `llms.txt` — the authoritative map for that layer:
 
-- Backend framework (Pipe/Handler, routing, authorization, DB): [../backend/llms.txt](../backend/llms.txt)
-- Frontend runtime (HTMX toolkit, declarative behavior, modals/toasts): [../frontend/llms.txt](../frontend/llms.txt)
-- Build tooling (pages/layouts/components → static HTML): [../build/llms.txt](../build/llms.txt)
+- Backend framework (Pipe/Handler, routing, authorization, DB): [backend/vendor/phillipsharring/handlr-backend/llms.txt](backend/vendor/phillipsharring/handlr-backend/llms.txt), and how to do common jobs (makers, migrations, seeders, adding a feature): [backend/vendor/phillipsharring/handlr-backend/AGENTS.md](backend/vendor/phillipsharring/handlr-backend/AGENTS.md)
+- Frontend runtime (HTMX toolkit, declarative behavior, modals/toasts): [frontend/node_modules/@phillipsharring/handlr-frontend/llms.txt](frontend/node_modules/@phillipsharring/handlr-frontend/llms.txt)
+- Build tooling (pages/layouts/components → static HTML): [frontend/node_modules/@phillipsharring/handlr-build/llms.txt](frontend/node_modules/@phillipsharring/handlr-build/llms.txt)
+
+These paths exist once `composer install` (in `backend/`) and `npm install` (in
+`frontend/`) have run.
 
 Full prose docs: https://handlr.dev/
 
@@ -39,7 +42,7 @@ framework scripts:
 |---|---|
 | `composer run dev` | serve the API (`php -S localhost:8000 -t public`) |
 | `composer run test` | run the Pest suite |
-| `composer run migrate` | run the next migration batch |
+| `composer run migrate` | run every pending migration (forward-only: no rollback) |
 | `composer run migrate:fresh` | drop everything and re-run migrations |
 | `composer run seed` / `seed:fresh` | seed (optionally truncate first) |
 | `composer run fresh` | `migrate:fresh && seed:fresh` — reset the dev DB |
@@ -84,7 +87,7 @@ Everything else below is the **recommended** convention (the shipped `Auth` and
 `Profile` domains follow it), **not dictated** — see "Layout is a suggestion."
 
 A domain folder groups a feature's pieces. For example, a `Checklists` domain
-(illustrating the handlr 0.15 `resolves()->policy()` flow):
+(illustrating the handlr 0.15 `loads()->policy()` flow):
 
 ```
 backend/app/Checklists/
@@ -109,8 +112,8 @@ backend/app/Checklists/
 | Piece | Where | Registered by |
 |---|---|---|
 | Endpoint (Pipe + Handler + Input) | `app/<Domain>/<Feature>/` | `provider->routes()` attaches the Pipe into a junction |
-| Persistent shape | `app/<Domain>/Domain/<X>Record.php` + `Data/<X>Table.php` | used by handlers; resolution via `ResolutionRegistry` in `boot()` |
-| Object authorization | `app/<Domain>/Domain/<X>Policy.php` + `<X>Action.php` | `->resolves(XRecord::class)->policy(XAction::Edit)` on the route |
+| Persistent shape | `app/<Domain>/Domain/<X>Record.php` + `Data/<X>Table.php` | used by handlers; resolution via `RecordRegistry` in `boot()` |
+| Object authorization | `app/<Domain>/Domain/<X>Policy.php` + `<X>Action.php` | `->loads(XRecord::class)->policy(XAction::Edit)` on the route |
 | Reaction to something | `app/<Domain>/Listeners/<X>Listener.php` | `provider->events()` map |
 | The whole feature | `app/<Domain>/<Domain>ServiceProvider.php` | added to `app/config.php` `providers` |
 
@@ -123,14 +126,14 @@ public function routes(Router $router): void
 {
     $router->intoJunction('api.authed')
         ->group('/widgets/{id:uuid}')
-            ->resolves(WidgetRecord::class)->policy(WidgetAction::View)   // group default
+            ->loads(WidgetRecord::class)->policy(WidgetAction::View)   // group default
             ->get('', [GetWidget::class])
             ->patch('', [UpdateWidget::class])->policy(WidgetAction::Edit)
         ->end();
 }
 ```
 
-The resolve pipe loads the record, consults the policy, and injects the record into the
+`LoadRecordPipe` loads the record, consults the policy, and injects the record into the
 handler by type hint — so an unauthorized request never reaches your code. See the
 [backend authorization docs](https://handlr.dev/backend/authorization).
 
@@ -159,7 +162,7 @@ Handlebars `<template>`; auth-gated content uses `data-requires-auth` +
 `hx-trigger="auth-load"`. `src/app.js` wires the runtime (`/init`) and builds
 `window.App` (from `src/namespace.js`) so inline scripts can call
 `App.ui.openFormModal(...)`, `App.ui.toast.show(...)`, etc. See the
-[frontend docs](https://handlr.dev/frontend/) and [../frontend/llms.txt](../frontend/llms.txt).
+[frontend docs](https://handlr.dev/frontend/) and [frontend/node_modules/@phillipsharring/handlr-frontend/llms.txt](frontend/node_modules/@phillipsharring/handlr-frontend/llms.txt).
 
 ## Worked examples to learn from
 
@@ -171,7 +174,7 @@ every convention above:
 - **`app/Profile/`** — a smaller domain: pipes + handlers + one input + a provider.
 
 When in doubt, mirror those and the routing/authorization patterns in the
-[docs](https://handlr.dev/) and the [backend llms.txt](../backend/llms.txt).
+[docs](https://handlr.dev/) and the [backend llms.txt](backend/vendor/phillipsharring/handlr-backend/llms.txt).
 
 ## Principles
 

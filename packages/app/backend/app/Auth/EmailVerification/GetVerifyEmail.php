@@ -22,7 +22,7 @@ class GetVerifyEmail implements Pipe
 
         if (!$token) {
             return $response->withStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
-                ->withJson($this->presenter->invariantError('Missing verification token.'));
+                ->withJson($this->presenter->error('Missing verification token.'));
         }
 
         $input = new VerifyEmailInput(['token' => $token]);
@@ -30,7 +30,7 @@ class GetVerifyEmail implements Pipe
 
         if (!$result?->success) {
             return $response->withStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
-                ->withJson($this->presenter->invariantError($result->errors[0] ?? 'Unable to verify email.'));
+                ->withJson($this->presenter->error($result->errors[0] ?? 'Unable to verify email.'));
         }
 
         return $response->withStatus(Response::HTTP_OK)

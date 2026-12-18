@@ -55,18 +55,4 @@ class EventManager
             $handler->handle($input);
         }
     }
-
-    /**
-     * Dispatch an event synchronously (alias for dispatch).
-     *
-     * Provided for semantic clarity when you want to explicitly indicate
-     * synchronous execution. Currently identical to dispatch().
-     *
-     * @param string $eventName The event identifier to dispatch
-     * @param array|HandlerInput $input Data to pass to each handler
-     */
-    public function dispatchNow(string $eventName, array|HandlerInput $input = []): void
-    {
-        $this->dispatch($eventName, $input);
-    }
 }

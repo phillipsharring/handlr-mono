@@ -4,35 +4,22 @@ declare(strict_types=1);
 
 namespace App\Auth\PasswordReset;
 
-use Handlr\Handlers\HandlerInput;
-use Handlr\Validation\ValidatesRules;
-use Handlr\Validation\Validator;
+use Handlr\Validation\ValidatedInput;
 
-class ForgotPasswordInput implements HandlerInput
+class ForgotPasswordInput extends ValidatedInput
 {
-    use ValidatesRules;
-
-    public string $email;
-
-    public function __construct(private array $body = [], private ?Validator $validator = null)
-    {
-        $this->email = strtolower(trim($this->body['email'] ?? ''));
-    }
-
-    protected function getValidator(): Validator
-    {
-        return $this->validator;
-    }
-
-    protected function getBody(): array
-    {
-        return $this->body;
-    }
+    public string $email = '';
 
     public function validate(): array
     {
-        return $this->runValidation([
+        $errors = $this->runValidation([
             'email' => ['required', 'email'],
         ]);
+
+        if ($errors === []) {
+            $this->email = strtolower($this->sanitized('email'));
+        }
+
+        return $errors;
     }
 }

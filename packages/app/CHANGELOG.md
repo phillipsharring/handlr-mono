@@ -4,6 +4,32 @@
 target). It co-versions in lockstep with the framework; this file records changes to the
 **skeleton itself**. Full commit-level detail is in git history.
 
+## 0.21.0
+
+### Changed
+
+- **Pipes call `Presenter::error()`** (was `invariantError()`), and so do the
+  `make:scaffold` pipe stubs.
+- **Tailwind scans `backend/resources/views/`**, so classes used in server-rendered
+  views get built. For an app made before 0.21, add to `frontend/src/styles/style.css`:
+  `@source "../../../backend/resources/views/**/*.php";`
+- **Uses the framework's new authentication and permission names** (`CurrentUser`,
+  `LoadCurrentUserPipe`, `RequireLoginPipe`, `Handlr\Session\StartSessionPipe`,
+  `Handlr\Permissions\...`). See the backend CHANGELOG for the full table. The app's
+  own `App\Auth` folder (login, signup, password reset) is unchanged for now.
+- **Migrations only go forward.** The `migrate` script runs `migrate.php up` (no batch
+  count), `migrate:rollback` is gone, and the skeleton's own migrations no longer have
+  `down()` methods. The backend README lists the database commands without rollback.
+- **The skeleton's inputs extend `ValidatedInput`** (Signup, Login, ForgotPassword,
+  ResetPassword, Profile, User). Each drops its constructor and the two plumbing methods,
+  and copies values in from `sanitized()` after validation passes.
+
+### Fixed
+
+- **Sanitizing rules now reach the handlers.** The inputs used to copy raw request values
+  in their constructors, so `string|trim` validated a username but the handler still got
+  `'  bob  '`. Values now come from the validator, trimmed. Passwords are untouched.
+
 ## 0.20.2
 
 ### Fixed

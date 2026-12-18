@@ -2,8 +2,11 @@
 
 > A lightweight, middleware-style ("pipe") PHP framework. The request path is
 > DI container → router → per-request container scope → pipeline of pipes →
-> handler. Object-level authorization (resolve → policy → bind) is a first-class
+> handler. Object-level authorization (load → policy → bind) is a first-class
 > layer, not a convention you remember to apply.
+
+For how to do common jobs in an app (makers, migrations, seeders, adding a feature),
+read [AGENTS.md](AGENTS.md).
 
 Composer package `phillipsharring/handlr-backend`, namespace `Handlr\`, PSR-4 root
 `src/`, PHP >= 8.4. Deps: `psr/log`, `vlucas/phpdotenv`, `ramsey/uuid`,
@@ -20,7 +23,7 @@ and are worth internalizing before reading source:
 - **Scope binding is the injection mechanism.** `Router::dispatch()` opens a
   per-request `Container::scope()`. Any pipe can `$scope->singleton(Type::class, $x)`;
   because the child scope autowires *through* itself, a handler type-hinting `Type`
-  receives that instance. This is how a resolved+authorized record reaches a handler.
+  receives that instance. This is how a loaded+authorized record reaches a handler.
 
 ## Principles
 
@@ -32,8 +35,8 @@ The values behind the design (full page: https://handlr.dev/principles):
 - **One shape in, and it fails loud.** Methods take one argument shape and throw on the wrong one — no "string-or-object-or-array in case you forget," no guessing a swapped argument order. Defaults and genuine either/or inputs are fine; leniency that only papers over a caller's slip is not. (For AIs writing calls: get the types exact — that's the contract.)
 - **Laziness is correctness.** Short-circuiting pipes mean the handler is never built — auth/policy denial is a structural property, not a convention.
 - **Scope binding is injection.** A pipe binds by type into a request scope; the handler receives by type hint. No request bag, no string keys.
-- **Authorization is structural.** Resolve → consult → bind; a forgotten ownership check is an IDOR bug, so the check is made unforgettable.
-- **Split by cohesion.** Policy = one class per resource (its actions share context); invariant = one class per rule.
+- **Authorization is structural.** Load → consult → bind; a forgotten ownership check is an IDOR bug, so the check is made unforgettable.
+- **Split by cohesion.** Policy = one class per resource (its actions share context); precondition = one class per rule.
 - **Results are values.** Handlers are HTTP-agnostic and reused for events; a listener is just a handler on an event name.
 - **The framework owns mechanism, not your data.** Core provides seams (request identity, data-layer hooks, authz primitives); a feature that owns a table (undo, audit) is a module, not a dormant core migration.
 
@@ -50,8 +53,8 @@ LLMs default to the magic-framework habits Handlr rejects. When generating code:
 
 ## Request lifecycle
 
-- [Core/Kernel.php](src/Core/Kernel.php): boot singleton — registers services (Logger, Db, Session, Mailer, ResolutionRegistry + Resolver), adds global pipes (ErrorPipe, LogPipe), then boots providers → loads `app/routes.php` (declares junctions) → applies provider routes (fills them).
-- [Core/Routes/Router.php](src/Core/Routes/Router.php): `dispatch()` matches the route, opens a request scope, `lay()`s global pipes, `defer()`s route pipes through the scope, injects a `ResolvePipe` before the handler when the route has a `Resolves` spec.
+- [Core/Kernel.php](src/Core/Kernel.php): boot singleton — registers services (Logger, Db, Session, Mailer, RecordRegistry + RecordLoader), adds global pipes (ErrorPipe, LogPipe), then boots providers → loads `app/routes.php` (declares junctions) → applies provider routes (fills them).
+- [Core/Routes/Router.php](src/Core/Routes/Router.php): `dispatch()` matches the route, opens a request scope, `lay()`s global pipes, `defer()`s route pipes through the scope, injects a `LoadRecordPipe` just before the route's last pipe when the route has a `Loads` spec.
 - [Core/Routes/Pipeline.php](src/Core/Routes/Pipeline.php): the onion. `lay(Pipe)` = built instance; `defer(fn(): Pipe)` = lazy link; `run()` folds them into a nested `$next` chain.
 - [Pipes/Pipe.php](src/Pipes/Pipe.php): the contract — `handle(Request, Response, array $args, callable $next): Response`. Return `$next(...)` to continue or a `Response` to short-circuit.
 - [Core/Request.php](src/Core/Request.php), [Core/Response.php](src/Core/Response.php): immutable HTTP value objects (`Response` has `HTTP_*` constants + `withJson/withHtml/withRedirect`).
@@ -59,55 +62,59 @@ LLMs default to the magic-framework habits Handlr rejects. When generating code:
 
 ## Dependency injection
 
-- [Core/Container/Container.php](src/Core/Container/Container.php): autowiring container. `bind/singleton/factory/alias/get/has`. `has()` is true only for *explicit* registrations (read-through to parent) — the key to scope delegation. Convention hooks: setter `inject(...)`, no-arg `init()`.
+- [Core/Container/Container.php](src/Core/Container/Container.php): autowiring container. `bind/singleton/factory/alias/get/has`. `has()` is true only for *explicit* registrations (read-through to parent) — the key to scope delegation. Constructor injection only: no setter `inject()` or `init()` hooks (removed in 0.21).
 - `scope()`: request-lifetime child. Shared services resolve from the parent; anything bound locally (or built locally) resolves through the child, so scope-bound instances reach constructors. See `tests/Unit/Core/Container/ContainerScopeTest.php`.
 
 ## Routing & junctions
 
 - [Core/Routes/RouteGroup.php](src/Core/Routes/RouteGroup.php): `group()`, `through()`, `get/post/patch/delete()`, `end()`. Params `{id}`, `{id:int}`, `{id:uuid}`, `{slug:slug}`, `{x:regex}`. A param may live in a group prefix (`->group('/{id:uuid}')`).
 - **Junctions**: `->junction('api.authed')` labels a group as an extension point; a provider fills it with `$router->intoJunction('api.authed')->...`, inheriting its prefix + pipe stack. Declare the cross-cutting stacks (CORS/session/CSRF/auth) once in `app/routes.php`.
-- **Resolve/policy binding**: `->resolves(RecordClass)->policy(Action)` per route, or on a *group before its first route* as an inherited default. See `tests/Unit/Core/Routes/RoutePolicyBindingTest.php`.
+- **Load/policy binding**: `->loads(RecordClass)->policy(Action)` per route, or on a *group before its first route* as an inherited default. See `tests/Unit/Core/Routes/RoutePolicyBindingTest.php`.
 
-## Authorization (ADR 0004) — resolve → consult → bind
+## Authorization (ADR 0004) — load → consult → bind
 
-- [Resolution/Resolves.php](src/Resolution/Resolves.php): route metadata VO `(record, ?action, param='id')`.
-- [Resolution/ResolutionRegistry.php](src/Resolution/ResolutionRegistry.php): `for(Record, Table, ?Policy)` map, populated in a provider `boot()`.
-- [Resolution/Resolver.php](src/Resolution/Resolver.php) + [TableResolver.php](src/Resolution/TableResolver.php): `resolve(Table, id): Record` (findById-or-throw `RecordNotFound`). No auth, no state filtering.
-- [Resolution/ResolvePipe.php](src/Resolution/ResolvePipe.php): the orchestrator — lookup binding → resolve record → if action set, `$policy->consult($actor, $action, $record)->orDeny()` → `$scope->singleton(RecordClass, $record)` for the handler.
-- [Policies/Policy.php](src/Policies/Policy.php): `consult(AuthContext, PolicyAction, object): Decision`. One policy per resource type, action-dispatched. [PolicyAction.php](src/Policies/PolicyAction.php) is a marker for a per-domain enum. [Decision.php](src/Policies/Decision.php): `grant()/deny(?reason)/orDeny($status=403)`. `PolicyDenied` = 403.
-- [Invariants/Invariant.php](src/Invariants/Invariant.php): `check(): ?Violation` — request-time preconditions (quotas, state), one class per rule. Distinct from domain invariants (which live in the aggregate).
+- [RecordLoading/Loads.php](src/RecordLoading/Loads.php): route metadata VO `(record, ?action, param='id')`.
+- [RecordLoading/RecordRegistry.php](src/RecordLoading/RecordRegistry.php): `for(Record, Table, ?Policy)` map, populated in a provider `boot()`.
+- [RecordLoading/RecordLoader.php](src/RecordLoading/RecordLoader.php) + [TableRecordLoader.php](src/RecordLoading/TableRecordLoader.php): `load(Table, id): Record` (findById-or-throw `RecordNotFound`). No auth, no state filtering.
+- [RecordLoading/LoadRecordPipe.php](src/RecordLoading/LoadRecordPipe.php): the orchestrator — lookup binding → load record → if action set, `$policy->consult($currentUser, $action, $record)->orDeny()` → `$scope->singleton(RecordClass, $record)` for the handler.
+- [Policies/Policy.php](src/Policies/Policy.php): `consult(CurrentUser, PolicyAction, object): Decision`. One policy per resource type, action-dispatched. [PolicyAction.php](src/Policies/PolicyAction.php) is a marker for a per-domain enum. [Decision.php](src/Policies/Decision.php): `grant()/deny(?reason)/orDeny($status=403)`. `PolicyDenied` = 403.
+- [Preconditions/Precondition.php](src/Preconditions/Precondition.php): `check(): ?Violation`. A rule that must hold before an action, no matter who's asking (a policy asks *who*; a precondition doesn't care): quotas, state. One class per rule. Checked by calling `check()` in a pipe (or a handler); not a Pipe itself. (Called `Invariant` before 0.21.)
 
 ## Data
 
 - [Database/Table.php](src/Database/Table.php): table gateway, `@template T of Record`. `findById/findFirst/findWhere/paginate/count`, `insert/insertMany/update/delete`, and `hydrate(row)` (decodes BINARY(16) UUIDs — use it, not `new Record($row)`). Conditions DSL + `IN/BETWEEN/LIKE/NULL`, indexed `orderBy`.
-- [Database/Record.php](src/Database/Record.php): active record. **`__get`/`__set` magic over `$data`** — never declare real public props for columns (they shadow the magic and break `update()`). `$uuidColumns`, `$casts`, `$computed`, UUIDv7 auto-id, `toPersistableArray()`.
-- [Database/Db.php](src/Database/Db.php): PDO wrapper (`execute`, `uuidToBin/binToUuid`, transactions). [Query.php](src/Database/Query.php): base for custom SQL (`rows/row/scalar/count`).
+- [Database/Record.php](src/Database/Record.php): one row's data, not Active Record (its Table loads and saves it). **`__get`/`__set` magic over `$data`**: never declare real public props for columns (they shadow the magic and break `update()`). `$uuidColumns`, `$casts`, `$readOnly` (query-added columns, never written), UUIDv7 auto-id, `toPersistableArray()`.
+- [Database/Db.php](src/Database/Db.php): PDO wrapper (`execute`, `uuidToBin/binToUuid`, transactions). [Query.php](src/Database/Query.php): base for custom SQL (`rows/row/column/scalar`, plus `count/exists`, which wrap the query that fetches the rows).
 - [Database/Migrations/](src/Database/Migrations/): `MigrationRunner`, `BaseMigration`, `Seeder`.
 
 ## Handlers, validation, responses
 
 - [Handlers/Handler.php](src/Handlers/Handler.php): `handle(array|HandlerInput): ?HandlerResult` — HTTP-agnostic business logic, reused for HTTP *and* events. [HandlerResult.php](src/Handlers/HandlerResult.php): `ok($data,$meta)/fail($errors,$meta)`. [ValidatedInputFactory.php](src/Handlers/ValidatedInputFactory.php): the Pipe→Handler validation seam (route params + JSON body + server extras → validated typed input).
-- [Validation/Validator.php](src/Validation/Validator.php): rule engine, `rule|arg1,arg2` syntax (pipe, not colon). Rules + sanitizers under `Validation/Rules` and `Validation/Sanitizers`; `ValidatesRules` trait for input classes; `OutputSanitizer` (static) for render-time escaping.
-- [Api/Presenter.php](src/Api/Presenter.php): the JSON envelope. `withData/withSingleData/fromRecord/withMeta/only/without` then terminal `success/warning/validationError/invariantError`.
+- [Validation/Validator.php](src/Validation/Validator.php): rule engine. Rules are an **array per field**, `['required', 'string|trim,max:120']`: inside one rule, `|` separates the name from its comma-separated arguments (`key:value` or a bare flag). Rules + sanitizers under `Validation/Rules` and `Validation/Sanitizers`. Inputs extend [ValidatedInput.php](src/Validation/ValidatedInput.php) and copy values from `sanitized()` after `runValidation()` passes. Output escaping is separate: see Views.
+- [Api/Presenter.php](src/Api/Presenter.php): the JSON envelope. `withData/withSingleData/fromRecord/withMeta/only/without` then terminal `success/warning/validationError/error`.
 
-## Auth, sessions, CSRF
+## Authentication, permissions, sessions, CSRF
 
-- [Auth/Pipes/](src/Auth/Pipes/): `StartSessionPipe`, `SessionAuthPipe` (session → `AuthContext`), `RequireAuthPipe` (401 JSON, never redirects), `RequirePermissionPipe` / `RequireAllPermissionsPipe` (coarse RBAC). Object-level auth is Policy, not these.
+Authentication (who is asking) and authorization (what they may do) are kept apart in
+names and namespaces; nothing is called just "Auth".
+
+- [Authentication/](src/Authentication/): `CurrentUser` (request-scoped: `getUserId()`, `isAuthenticated()`), `Pipes/LoadCurrentUserPipe` (session → `CurrentUser`), `Pipes/RequireLoginPipe` (401 JSON, never redirects), `NotLoggedInException`.
+- [Permissions/](src/Permissions/): coarse, role/permission-based authorization. `PermissionService` (`forCurrentUser(): ?UserPermissions`, `requireForCurrentUser()`; you implement `PermissionsProviderInterface` over your tables), `UserPermissions` (`hasRole()`, `hasPermission()`), `Pipes/RequirePermissionPipe` (any of) / `Pipes/RequireAllPermissionsPipe`. Per-record authorization is a Policy, not these.
 - [Csrf/](src/Csrf/): `CsrfService` (session token), `EnsureCsrfTokenPipe` (mirrors token to `XSRF-TOKEN` cookie + `X-CSRF-Token` header), `VerifyCsrfTokenPipe` (validates header, rotates after), `VerifyOriginPipe`, `CorsPipe` (same-origin).
-- [Session/](src/Session/): `SessionInterface`, `Session`, `DatabaseSessionDriver` (DB-backed, wired by the Kernel).
+- [Session/](src/Session/): `SessionInterface`, `Session`, `StartSessionPipe`, `DatabaseSessionDriver` (the default store; register your own `SessionHandlerInterface` to replace it), `SessionTransport` (cookie or header).
 
 ## Providers, events, CLI
 
 - [Core/ServiceProvider.php](src/Core/ServiceProvider.php): `register()` (bind only) → `boot()` (wire) → `routes(Router)` / `events(): array` / `migrationPaths()` / `seedPaths()` / `configDefaults()`. [ServiceProviderRegistry.php](src/Core/ServiceProviderRegistry.php) drives the lifecycle for both web + CLI.
 - [Core/EventManager.php](src/Core/EventManager.php): `register(name, Handler)` + `dispatch(name, input)`. Listeners are ordinary Handlers returning `null`.
-- [scripts/](scripts/): Symfony Console entrypoints — `make.php` (`make:*` scaffolders, see [Generator/](src/Generator/)), `migrate.php` (`up|down|rollback|fresh`), `seed.php`, `module.php`. **There is no global `handlr` bin.** The app skeleton exposes these as **composer scripts** in `backend/composer.json` that call the vendored scripts, so from a scaffolded app you run `composer run <name>` in `backend/`, e.g. `composer run migrate`, `composer run migrate:fresh`, `composer run seed`, `composer run make:record`, `composer run make:pipe`, `composer run make:scaffold`, `composer run module:install -- <name>`. See [handlr-app](../app/llms.txt) for the full command list.
+- [scripts/](scripts/): Symfony Console entrypoints — `make.php` (`make:*` scaffolders, see [Generator/](src/Generator/)), `migrate.php` (`up|fresh`; forward-only, no rollback), `seed.php`, `module.php`. **There is no global `handlr` bin.** The app skeleton exposes these as **composer scripts** in `backend/composer.json` that call the vendored scripts, so from a scaffolded app you run `composer run <name>` in `backend/`, e.g. `composer run migrate`, `composer run migrate:fresh`, `composer run seed`, `composer run make:record`, `composer run make:pipe`, `composer run make:scaffold`, `composer run module:install -- <name>`. The app's own `llms.txt` (at its root, from the skeleton) has the full command list.
 
 ## Other subsystems
 
 - [Config/](src/Config/): dot-notation config over `.env` + a PHP config file.
 - [Mail/](src/Mail/): `Mailer` + `MailMessage`, transports `log`/`smtp`/`ses`.
 - [Log/](src/Log/): PSR-3 `Logger`.
-- [Views/](src/Views/): server-side PHP templates (`ViewPipe` renders fragments for straight-HTMX apps).
+- [Views/](src/Views/): server-side PHP templates in the app's `resources/views/` (no template language: PHP is the template language). `ViewPipe` renders one view as a route's response; `new View($name, $data)->render()` inside a pipe; `Escape::html/url/js/pdf` (static, for templates) escapes output, and `js()` returns a complete JS literal. Plain HTMX works: a response is only treated as JSON for elements with a `handlebars-template` attribute.
 - [Support/](src/Support/): `SortableList`, `TreeSortKeyService`, path helpers.
 - [Generator/](src/Generator/): the maker framework behind `make:*`.
 
@@ -115,4 +122,4 @@ LLMs default to the magic-framework habits Handlr rejects. When generating code:
 
 - Full guide: https://handlr.dev/backend/
 - Authorization deep-dive: https://handlr.dev/backend/authorization
-- Architecture decisions: `../../docs/adr/` (0004 = the policy/resolution layer).
+- Architecture decisions: https://github.com/phillipsharring/handlr-mono/tree/main/docs/adr (0004 = the policy/resolution layer).

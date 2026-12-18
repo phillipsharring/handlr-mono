@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Profile;
 
-use Handlr\Auth\AuthContext;
+use Handlr\Authentication\CurrentUser;
 use Handlr\Handlers\ValidatedInputFactory;
 use Handlr\Api\Presenter;
 use Handlr\Core\Request;
@@ -16,7 +16,7 @@ class PatchUpdateUsername implements Pipe
     public function __construct(
         private UpdateUsernameHandler $handler,
         private ValidatedInputFactory $factory,
-        private AuthContext $authContext,
+        private CurrentUser $currentUser,
         private Presenter $presenter,
     ) {}
 
@@ -30,7 +30,7 @@ class PatchUpdateUsername implements Pipe
             $request,
             ProfileInput::class,
             'validateUsername',
-            ['user_id' => $this->authContext->getUserId()]
+            ['user_id' => $this->currentUser->getUserId()]
         );
         if ($errors) {
             return $response->withStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
@@ -41,7 +41,7 @@ class PatchUpdateUsername implements Pipe
         if (!$result?->success) {
             $message = $result?->errors[0] ?? 'Could not update username.';
             return $response->withStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
-                ->withJson($this->presenter->invariantError($message));
+                ->withJson($this->presenter->error($message));
         }
 
         return $response->withStatus(Response::HTTP_OK)

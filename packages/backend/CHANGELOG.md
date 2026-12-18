@@ -1,5 +1,138 @@
 # Changelog
 
+## 0.21.0
+
+### Added
+
+- **`ValidatedInput`**, a base class for inputs. It has the constructor every
+  `HandlerInput` takes and the `getValidator()` / `getBody()` plumbing `ValidatesRules`
+  needs, plus a `sanitized($field)` helper, so an input is just its fields and a
+  `validate()` method. Copy values in from `sanitized()` once validation passes and the
+  handler gets the cleaned value (`string|trim` actually trims). A missing validator now
+  throws a `LogicException` that says so. `ValidatesRules` on its own still works. The
+  `make:scaffold` input stub extends `ValidatedInput`.
+
+### Changed (breaking)
+
+- **`OutputSanitizer::js()` is now safe, and returns a complete JS literal.** It was
+  `addslashes()`, which escapes quotes and backslashes only, so a value containing
+  `</script>` could end the script tag (XSS). It's now `json_encode()` with the HTML-safe
+  flags (`JSON_HEX_TAG`, `JSON_HEX_AMP`, `JSON_HEX_APOS`, `JSON_HEX_QUOT`): the result
+  includes its own quotes and is safe in a `<script>` block or a quoted attribute. It also
+  accepts any JSON-encodable value, not only strings. **To upgrade:** drop the quotes you
+  wrote around it: `const name = "<?= OutputSanitizer::js($name) ?>";` becomes
+  `const name = <?= OutputSanitizer::js($name) ?>;`.
+
+### Changed (breaking)
+
+- **Nothing is called just "Auth" anymore.** Authentication (who is asking) and
+  authorization (what they may do) were mixed together in `Handlr\Auth`. They now have
+  their own namespaces, and the classes say which one they are. **To upgrade,** replace
+  these in your app (a project-wide find and replace, longest names first):
+
+  | Before | After |
+  |---|---|
+  | `Handlr\Auth\AuthContext` | `Handlr\Authentication\CurrentUser` |
+  | `Handlr\Auth\Pipes\SessionAuthPipe` | `Handlr\Authentication\Pipes\LoadCurrentUserPipe` |
+  | `Handlr\Auth\Pipes\RequireAuthPipe` | `Handlr\Authentication\Pipes\RequireLoginPipe` |
+  | `Handlr\Auth\UnauthorizedException` | `Handlr\Authentication\NotLoggedInException` |
+  | `Handlr\Auth\Pipes\StartSessionPipe` | `Handlr\Session\StartSessionPipe` |
+  | `Handlr\Auth\AuthorizationService` | `Handlr\Permissions\PermissionService` |
+  | `Handlr\Auth\AuthSubject` | removed: use `Handlr\Permissions\UserPermissions` |
+  | `Handlr\Auth\AuthorizedUser` | `Handlr\Permissions\UserPermissions` |
+  | `Handlr\Auth\PermissionsProviderInterface` | `Handlr\Permissions\PermissionsProviderInterface` |
+  | `Handlr\Auth\Pipes\RequirePermissionPipe` | `Handlr\Permissions\Pipes\RequirePermissionPipe` |
+  | `Handlr\Auth\Pipes\RequireAllPermissionsPipe` | `Handlr\Permissions\Pipes\RequireAllPermissionsPipe` |
+
+  Then the short names in code (`AuthContext` → `CurrentUser`, and so on down the table).
+  `CurrentUser`'s methods are unchanged (`getUserId()`, `isAuthenticated()`).
+  `PermissionService::subject()` is now `forCurrentUser()` and `require()` is now
+  `requireForCurrentUser()`, both returning `UserPermissions`. The `AuthSubject`
+  interface is gone: it had one implementation, and the part you actually replace is
+  `PermissionsProviderInterface`, which stays. `Policy::consult()` now names its first
+  parameter `$user`; an implementation's own parameter name doesn't have to match.
+- **Routes `loads()` a record; nothing about routes says "resolve" anymore.** "Resolve"
+  meant two things: the container resolving dependencies, and a route turning `{id}` into
+  a record. The container keeps the word. The route side is now plainly loading:
+
+  | Before | After |
+  |---|---|
+  | `->resolves(ChecklistRecord::class)` | `->loads(ChecklistRecord::class)` |
+  | `Handlr\Resolution\...` | `Handlr\RecordLoading\...` |
+  | `Resolves` (route spec) | `Loads` |
+  | `ResolvePipe` | `LoadRecordPipe` |
+  | `Resolver::resolve()` / `TableResolver` | `RecordLoader::load()` / `TableRecordLoader` |
+  | `ResolutionRegistry` | `RecordRegistry` (same `for()` method) |
+
+  `RecordNotFound` keeps its name. **To upgrade:** replace `->resolves(` with `->loads(`
+  in your routes, and `ResolutionRegistry` with `RecordRegistry` (and its `use` line) in
+  your providers' `boot()`.
+- **`Invariant` is now `Precondition`** (`Handlr\Invariants\Invariant` →
+  `Handlr\Preconditions\Precondition`; `Violation` moved to `Handlr\Preconditions`).
+  These check a rule *before* an action ("can this happen right now?"), which is what
+  "precondition" means; an invariant is something that's always true of your data.
+  **To upgrade:** update the `use` lines and `implements Invariant` in your classes.
+- **`Presenter::invariantError()` is now `error()`.** It was always the response for any
+  failure that's just a message ("User not found", "Not allowed"), not only a broken rule.
+  `validationError()` is unchanged: it also carries a field-by-field error map. **To
+  upgrade:** find and replace `invariantError(` with `error(`.
+- **`OutputSanitizer` is now `Escape`**, in `Handlr\Views` (was
+  `Handlr\Validation\Sanitizers\OutputSanitizer`). It escapes output for a context; it
+  never sanitized input. Same methods: `Escape::html()`, `url()`, `js()`, `pdf()`.
+  **To upgrade:** find and replace the class name and its `use` line in your views.
+- **`EventManager::dispatchNow()` is gone.** It was an alias for `dispatch()`, which already
+  runs listeners right away. When queued events arrive, the queued version gets its own
+  name. **To upgrade:** replace `dispatchNow(` with `dispatch(`.
+- **The container no longer calls `inject()` or `init()`.** Dependencies come in through
+  the constructor only. These hooks ran because of their method names, which made them
+  easy to miss when reading a class, and nothing used them. **To upgrade:** move any
+  `inject()` parameters into the constructor and any `init()` setup into the constructor
+  body.
+- **`Record::$computed` is now `$readOnly`**, and `computedColumns()` is now
+  `readOnlyColumns()`. These are values a query adds, like `COUNT(...) AS item_count`:
+  readable on the record, left out of `insert()` and `update()`. Nothing was ever computed
+  in PHP, so the old name misled. **To upgrade:** rename `$computed` to `$readOnly` in your
+  Records (and any `computedColumns()` call). The old name is ignored, so a Record that
+  keeps it would have `update()` write those columns and fail.
+- **Migrations only go forward: no `down()`, no rollback.** `MigrationInterface` and
+  `BaseMigration` no longer declare `down()`, `MigrationRunner::rollback()` is gone, and
+  `migrate.php` accepts only `up`, `fresh` and `help` (the `down`, `rollback` and
+  `up step` forms are gone, and so is the batch-count argument). Change a shipped schema
+  with a new migration; while developing, edit the migration and run `composer run fresh`.
+  **To upgrade:** in your app's `composer.json`, change the `migrate` script from
+  `migrate.php up 1` to `migrate.php up` (the extra `1` is now an error), and delete the
+  `migrate:rollback` script and anything that calls it. Existing `down()` methods are
+  harmless; delete them when convenient. The migration stub no longer generates one.
+
+### Fixed
+
+- **A view can be rendered more than once in a request.** `View::render()` used
+  `require_once`, so a partial rendered in a loop printed only the first time. It also no
+  longer needs `HANDLR_APP_ROOT` defined just to create a `View`; the path is worked out
+  when it renders.
+- **The session store can be replaced.** The Kernel always bound `SessionInterface` over
+  `DatabaseSessionDriver`, overwriting anything an app registered. It now uses a
+  `SessionHandlerInterface` the app registers (in bootstrap or a provider's `register()`),
+  keeps a whole `SessionInterface` the app registers, and falls back to the database
+  driver otherwise.
+- **Two seed files with the same name now stop `composer run seed`.** Before, a provider's
+  `010_widgets.php` silently replaced the app's file of the same name, so one of them never
+  ran. The seeder now names both files and stops before seeding anything.
+- **Two seed files that seed the same table both keep their rows.** The seed data was
+  combined with `array_merge()`, keyed by Table class, so a second file seeding
+  `UsersTable` replaced the first file's rows instead of adding to them. Both sets of rows
+  are now inserted, in file order. (New `Handlr\Database\Migrations\SeedFiles` does the
+  finding and loading.)
+- **`make:record` no longer suggests public properties for columns.** The stub's comments
+  said to declare `public string $name;`, but a real property hides the column value
+  stored in `$data`: reading it throws "must not be accessed before initialization", and a
+  value set on it never reaches `update()`. The stub now documents columns with
+  `@property` lines, as the Database docs always said.
+- **`make:scaffold`'s input shows the real rule syntax.** Its sample rule was
+  `'required|string|max:120'`, a single string, which `Validator::validate()` rejects with a
+  `TypeError`. It's now `['required', 'string|trim,max:120']`: one array per field, with `|`
+  only between a rule and its arguments.
+
 ## 0.20.2
 
 Lockstep bump. No functional changes to `phillipsharring/handlr-backend` this release.
