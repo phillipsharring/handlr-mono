@@ -185,10 +185,10 @@ expired, please try again", and any other 403 shows its message (see
 
 ## Errors thrown as exceptions
 
-Not every error goes through the Presenter. Anything that throws a
+You don't have to call the Presenter for every error. Anything that throws a
 `RequestException` subclass (`RecordNotFound` (404), `PolicyDenied` (403), a bad
-JSON body (400)) is caught by the global `ErrorPipe` and rendered at its status in the
-same envelope, with no per-handler code. That's why [record loading and policy](./authorization)
+JSON body (400)) is caught by the global `ErrorPipe`, which builds the response with
+the Presenter for you, at the exception's status, with no per-handler code. That's why [record loading and policy](./authorization)
 failures need no wiring in the handler: they short-circuit as exceptions and the
 `ErrorPipe` formats them. Reach for the Presenter's error builders when the failure
 is a *value your handler computed* (validation, a precondition); let exceptions handle
