@@ -4,91 +4,67 @@ declare(strict_types=1);
 
 namespace Handlr\Pipes;
 
+use Handlr\Api\ErrorCode;
+use Handlr\Api\Presenter;
+use Handlr\Config\Environment;
 use Handlr\Core\Request;
 use Handlr\Core\Response;
 use Handlr\Core\RequestException;
 use Handlr\Log\Logger;
-use JsonException;
 use Throwable;
 
 /**
  * Global error handling pipe.
  *
- * Wraps the entire request pipeline in a try/catch to handle exceptions
- * gracefully and return appropriate error responses. Should be one of
- * the first pipes in the chain (outermost layer).
+ * Wraps the entire request pipeline in a try/catch and turns exceptions into
+ * the standard error envelope (`status`, `code`, `message`). Should be the
+ * first global pipe (outermost layer).
  *
  * ## Exception handling
  *
- * - **RequestException**: Returns JSON with the exception's status code and message
- * - **JsonException**: Returns 500 with JSON parsing error details
- * - **Throwable** (anything else): Logs the error and returns 500 with details
+ * - **RequestException** (and subclasses like `RecordNotFound`, `PolicyDenied`):
+ *   rendered at its status with its message and error code.
  *
- * ## Usage
+ *   ```json
+ *   {"status": "error", "code": "POLICY_DENIED", "message": "Only the owner may delete."}
+ *   ```
  *
- * Register as a global pipe early in the chain:
+ * - **Anything else**: logged, then rendered as a 500 with a generic message.
+ *   The exception's own message can hold SQL, paths, or other internals, so it
+ *   never reaches the client unless debug is on:
  *
- * ```php
- * $router->addGlobalPipe(new ErrorPipe($logger));  // First!
- * $router->addGlobalPipe(new LogPipe($logger));
- * // ... other pipes
- * ```
+ *   ```json
+ *   {"status": "error", "code": "SERVER_ERROR", "message": "Something bad happened."}
+ *   ```
+ *
+ * ## Debug details
+ *
+ * When {@see Environment::isDebug()} is true (`app.debug` on AND `app.env` is
+ * not `production`), a 500 also carries the real message and a `debug` block
+ * with the exception class, file, line, and trace. In production it never
+ * does, even with `APP_DEBUG=true`.
  *
  * ## Throwing errors from handlers
  *
- * Use RequestException to return specific HTTP error codes:
- *
  * ```php
- * // In a handler or pipe
- * throw new RequestException('User not found', 404);
- * throw new RequestException('Validation failed', 422);
- * throw new RequestException('Unauthorized', 401);
- * ```
- *
- * ## Response format
- *
- * All errors return JSON:
- *
- * ```json
- * // RequestException
- * {"error": "User not found"}
- *
- * // Other exceptions (includes debug info - consider hiding in production)
- * {
- *     "error": "Call to undefined method...",
- *     "exception": "Error",
- *     "file": "/app/src/Handler.php",
- *     "line": 42
- * }
- * ```
- *
- * ## Production considerations
- *
- * In production, you may want to hide exception details:
- *
- * ```php
- * class ProductionErrorPipe extends ErrorPipe
- * {
- *     public function handle(Request $request, Response $response, array $args, callable $next): Response
- *     {
- *         try {
- *             return $next($request, $response, $args);
- *         } catch (RequestException $e) {
- *             return $response->withJson(['error' => $e->getMessage()], $e->getStatusCode());
- *         } catch (Throwable $e) {
- *             $this->log->error(...);
- *             return $response->withJson(['error' => 'Internal server error'], 500);
- *         }
- *     }
- * }
+ * throw new RequestException('User not found', 404);                  // code NOT_FOUND
+ * throw new RequestException('Card declined', 402, errorCode: 'CARD_DECLINED');
  * ```
  */
 class ErrorPipe implements Pipe
 {
+    public const string GENERIC_MESSAGE = 'Something bad happened.';
+
     /**
      * @param Logger $log Logger for recording uncaught exceptions
+     * @param Presenter $presenter Builds the error envelope
+     * @param Environment $environment Decides whether debug details may be shown
      */
-    public function __construct(private Logger $log) {}
+    public function __construct(
+        private Logger $log,
+        private Presenter $presenter,
+        private Environment $environment,
+    ) {}
 
     /**
      * Handle the request, catching any exceptions from downstream pipes.
@@ -105,12 +81,10 @@ class ErrorPipe implements Pipe
         try {
             return $next($request, $response, $args);
         } catch (RequestException $e) {
-            return $response->withJson([
-                'error' => $e->getMessage(),
-            ], $e->getStatusCode());
-        } catch (JsonException $e) {
-            return $response->withBody("Error parsing JSON: {$e->getMessage()}")
-                ->withStatus(Response::HTTP_SERVER_ERROR);
+            return $response->withJson(
+                $this->presenter->error($e->getMessage(), $e->getErrorCode()),
+                $e->getStatusCode(),
+            );
         } catch (Throwable $e) {
             $this->log->error("Uncaught exception: {class}: {message}", [
                 'class' => get_class($e),
@@ -118,12 +92,22 @@ class ErrorPipe implements Pipe
             ]);
             $this->log->debug($e->getTraceAsString());
 
-            return $response->withJson([
-                'error' => $e->getMessage(),
+            if (!$this->environment->isDebug()) {
+                return $response->withJson(
+                    $this->presenter->error(self::GENERIC_MESSAGE, ErrorCode::ServerError),
+                    Response::HTTP_SERVER_ERROR,
+                );
+            }
+
+            $body = $this->presenter->error($e->getMessage(), ErrorCode::ServerError);
+            $body['debug'] = [
                 'exception' => get_class($e),
                 'file' => $e->getFile(),
                 'line' => $e->getLine(),
-            ], Response::HTTP_SERVER_ERROR);
+                'trace' => explode("\n", $e->getTraceAsString()),
+            ];
+
+            return $response->withJson($body, Response::HTTP_SERVER_ERROR);
         }
     }
 }

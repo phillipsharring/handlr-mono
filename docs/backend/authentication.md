@@ -37,8 +37,8 @@ Wire these into a junction so a family of routes shares them (see
 - **`StartSessionPipe`** (`Handlr\Session`) starts the session.
 - **`LoadCurrentUserPipe`** reads `user_id` from the session and fills in `CurrentUser`.
   It doesn't turn anyone away; it only records who, if anyone, is here.
-- **`RequireLoginPipe`** turns away anyone who isn't logged in, with a `401` and
-  `{"error": "Unauthorized"}`. It never redirects, which keeps it HTMX-safe: the frontend
+- **`RequireLoginPipe`** turns away anyone who isn't logged in, with a `401` and the
+  `UNAUTHENTICATED` [error code](./api-responses#error-codes). It never redirects, which keeps it HTMX-safe: the frontend
   catches the 401 and shows a login prompt (see [Auth State](/frontend/auth-state)).
 
 ```php

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Handlr\Api;
 
+use BackedEnum;
+
 /**
  * API response presenter for building consistent JSON responses.
  *
@@ -92,7 +94,8 @@ interface PresenterInterface
      *
      * @param string|null $message General error message
      * @param array<string, string> $fieldErrors Map of field names to error messages
-     * @return array{status: 'error', message?: string, errors?: array<string, string>}
+     * @param BackedEnum|string $code Machine-readable code (default VALIDATION_FAILED)
+     * @return array{status: 'error', code: string, message?: string, errors?: array<string, string>}
      *
      * @example
      *     $presenter->validationError('Validation failed', [
@@ -100,7 +103,11 @@ interface PresenterInterface
      *         'password' => 'Password must be at least 8 characters',
      *     ]);
      */
-    public function validationError(?string $message = null, array $fieldErrors = []): array;
+    public function validationError(
+        ?string $message = null,
+        array $fieldErrors = [],
+        BackedEnum|string $code = ErrorCode::ValidationFailed,
+    ): array;
 
     /**
      * Build an error response that carries just a message: "Record not found",
@@ -109,13 +116,20 @@ interface PresenterInterface
      * For input that failed its rules, use validationError() instead: it also
      * carries a field-by-field error map, shown next to each form field.
      *
+     * Every error response carries a `code`: the frontend branches on the code,
+     * people read the message. Pass an {@see ErrorCode}, your own string-backed
+     * enum, or a plain string. Leave it out and the code is `ERROR`.
+     *
      * @param string|null $message Error message
-     * @return array{status: 'error', message?: string}
+     * @param BackedEnum|string $code Machine-readable code (default ERROR)
+     * @return array{status: 'error', code: string, message?: string}
      *
      * @example
      *     $presenter->error('Series must have at least one collection');
+     *     $presenter->error('A checklist holds 100 items.', ErrorCode::PreconditionFailed);
+     *     $presenter->error('Your card was declined.', BillingError::CardDeclined);
      */
-    public function error(?string $message = null): array;
+    public function error(?string $message = null, BackedEnum|string $code = ErrorCode::Error): array;
 
     /**
      * Build and return a warning response.

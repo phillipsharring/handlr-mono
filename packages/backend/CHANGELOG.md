@@ -11,8 +11,27 @@
   handler gets the cleaned value (`string|trim` actually trims). A missing validator now
   throws a `LogicException` that says so. `ValidatesRules` on its own still works. The
   `make:scaffold` input stub extends `ValidatedInput`.
+- **Error codes.** Every error response now carries a machine-readable `code` next to
+  its `message`, from the new `Handlr\Api\ErrorCode` enum (`POLICY_DENIED`,
+  `CSRF_TOKEN_MISMATCH`, `NOT_FOUND`, ...). `Presenter::error()` and
+  `validationError()` take an optional code (an `ErrorCode`, your own string-backed
+  enum, or a plain string); left out, it's `ERROR` / `VALIDATION_FAILED`.
+  `RequestException` takes an optional `errorCode` and picks one from its status
+  otherwise; `PolicyDenied` and `RecordNotFound` set their own.
+- **`Handlr\Config\Environment`**: `name()`, `isProduction()`, `isDebug()`, read from
+  `app.env` / `app.debug`. Both fail closed: no `app.env` means production, and debug is
+  never on in production.
+- **`Response::getBody()`.**
 
 ### Changed (breaking)
+
+- **One error shape everywhere.** Every error the framework sends is
+  `{"status": "error", "code": "...", "message": "..."}`. Before, `ErrorPipe`,
+  `RequireLoginPipe` and the permission pipes sent `{"error": "..."}`, and the router's
+  404 sent `{"message": "404 File Not Found"}`. **To upgrade:** anything that read
+  `error` from a response body reads `message` (and branches on `code`). `ErrorPipe`'s
+  constructor now takes `Presenter` and `Environment` too (autowired; only matters if you
+  build it by hand).
 
 - **`OutputSanitizer::js()` is now safe, and returns a complete JS literal.** It was
   `addslashes()`, which escapes quotes and backslashes only, so a value containing
@@ -106,6 +125,12 @@
 
 ### Fixed
 
+- **`ErrorPipe` no longer leaks exception details.** An uncaught exception's message,
+  class, file and line went to the client in every environment. Now a 500 sends
+  `SERVER_ERROR` with "Something bad happened." and the details (plus the trace) appear
+  only when `APP_DEBUG=true` **and** `APP_ENV` is set to something other than
+  `production`. Make sure production sets `APP_ENV=production` or leaves it unset.
+  `Response::withJson()`'s encoding-failure fallback no longer echoes the error either.
 - **A view can be rendered more than once in a request.** `View::render()` used
   `require_once`, so a partial rendered in a loop printed only the first time. It also no
   longer needs `HANDLR_APP_ROOT` defined just to create a `View`; the path is worked out

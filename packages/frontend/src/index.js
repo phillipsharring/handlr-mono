@@ -28,6 +28,9 @@ export {
     mergeHxVals,
 } from './core/navigation.js';
 
+// Core: error codes (the `code` on every error response)
+export { ErrorCode, readError } from './core/error-codes.js';
+
 // Core — CSRF token access
 export { getCsrfToken, setCsrfToken } from './core/csrf.js';
 

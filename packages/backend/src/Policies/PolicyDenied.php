@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Handlr\Policies;
 
+use Handlr\Api\ErrorCode;
 use Handlr\Core\RequestException;
 use Handlr\Core\Response;
 use Throwable;
@@ -22,6 +23,6 @@ class PolicyDenied extends RequestException
         int $statusCode = Response::HTTP_FORBIDDEN,
         ?Throwable $previous = null,
     ) {
-        parent::__construct($message, $statusCode, $previous);
+        parent::__construct($message, $statusCode, $previous, ErrorCode::PolicyDenied);
     }
 }

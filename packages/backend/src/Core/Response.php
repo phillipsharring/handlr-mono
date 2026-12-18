@@ -153,6 +153,16 @@ class Response
     }
 
     /**
+     * Get the response body.
+     *
+     * @return string The body as it will be sent
+     */
+    public function getBody(): string
+    {
+        return $this->body;
+    }
+
+    /**
      * Set the raw response body.
      *
      * For JSON responses, prefer withJson() which handles encoding.
@@ -238,7 +248,7 @@ class Response
 
             return $this
                 ->withHeader('Content-Type', 'application/json')
-                ->withBody('{"error":"JSON encoding failed","message":"' . addslashes($e->getMessage()) . '"}')
+                ->withBody('{"status":"error","code":"SERVER_ERROR","message":"Something bad happened."}')
                 ->withStatus(self::HTTP_SERVER_ERROR);
         }
 

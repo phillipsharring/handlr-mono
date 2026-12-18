@@ -60,6 +60,7 @@ export default defineConfig({
           { text: 'Installation', link: '/getting-started/installation' },
           { text: 'Principles', link: '/principles' },
           { text: 'Your First App', link: '/getting-started/first-app' },
+          { text: 'Upgrading an App', link: '/getting-started/upgrading' },
         ],
       },
       {

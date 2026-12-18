@@ -61,22 +61,32 @@ try {
     $response = $kernel->getRouter()->dispatch($request, $response);
     $response->send();
 } catch (Throwable $e) {
-    $response = new Response;
-    $isProduction = ($_ENV['APP_ENV'] ?? 'production') === 'production';
+    // Last resort: something failed before or outside the ErrorPipe (bootstrap,
+    // config, the container). The container may not exist yet, so this reads
+    // the env directly, with the same fail-closed rule as Handlr\Config\Environment:
+    // details only when APP_DEBUG=true AND APP_ENV is set to something other
+    // than production.
+    error_log('Uncaught exception: ' . get_class($e) . ': ' . $e->getMessage());
+
+    $appEnv = strtolower(trim((string) ($_ENV['APP_ENV'] ?? 'production')));
+    $isDebug = ($_ENV['APP_DEBUG'] ?? 'false') === 'true'
+        && $appEnv !== ''
+        && $appEnv !== 'production';
 
     $errorData = [
         'status' => 'error',
-        'message' => $e->getMessage(),
+        'code' => 'SERVER_ERROR',
+        'message' => $isDebug ? $e->getMessage() : 'Something bad happened.',
     ];
 
-    if (!$isProduction) {
+    if ($isDebug) {
         $errorData['debug'] = [
-            'type' => get_class($e),
+            'exception' => get_class($e),
             'file' => $e->getFile(),
             'line' => $e->getLine(),
-            'trace' => $e->getTraceAsString(),
+            'trace' => explode("\n", $e->getTraceAsString()),
         ];
     }
 
-    $response->withJson($errorData, Response::HTTP_SERVER_ERROR)->send();
+    (new Response)->withJson($errorData, Response::HTTP_SERVER_ERROR)->send();
 }

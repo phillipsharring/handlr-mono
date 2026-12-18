@@ -2,6 +2,22 @@
 
 ## 0.21.0
 
+### Added
+
+- **`ErrorCode` and `readError()`** (from the barrel, no side effects). `ErrorCode`
+  mirrors the backend's error codes; `readError(xhr | body | json)` returns
+  `{ code, message }` from an error response, or `null`.
+
+### Fixed
+
+- **A 403 that isn't a CSRF failure no longer says "Session expired".** The 401/403
+  interceptor showed "Session expired, please try again" for every 403, so a policy or
+  permission denial told the user to retry something that would never work. Now only
+  `CSRF_TOKEN_MISMATCH` gets that toast; any other 403 shows the response's message as
+  an error. A 403 with no code (an older backend) keeps the old behavior.
+- **`HandlrConfirm` reads `message` first** for a failed request's toast, matching the
+  backend's error shape.
+
 ### Changed
 
 - **`llms.txt` now ships in the npm package**, so a coding agent working in an installed

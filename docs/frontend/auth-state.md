@@ -1,15 +1,18 @@
 # Auth State
 
-This page is about two things the browser needs to know: **who's logged in**
-(authentication, see [Authentication](/backend/authentication)) and **what they're
-allowed to see** (their permissions, see [Authorization](/backend/authorization)). The
-backend is the one that actually enforces both; the frontend only uses its copy to
-decide what to show, so a hidden button is a convenience, never the protection.
+"Auth" on this page means **authentication**: is someone logged in, and who. The
+frontend also gets the user's **permissions** list so it can show or hide UI, but
+deciding what a user may actually do (**authorization**: policies, record loading,
+403s) lives on the backend. See [Authentication](/backend/authentication) and
+[Authorization](/backend/authorization).
 
-The frontend keeps a small, cached view of "who's logged in" and uses it to show or
-hide UI, gate admin areas, and intercept expired sessions — all without a round-trip
-per element. It's wired by `./init` (`core/auth-state.js`); you drive it with
-attributes.
+Everything on this page is display logic. The backend checks login and permissions on
+every request, so hiding a button is a convenience, never the protection.
+
+The frontend fetches "who's logged in, and what permissions do they hold" once, caches
+it, and uses it to show or hide UI, gate admin areas, and catch expired sessions,
+without a round-trip per element. It's wired by `./init` (`core/auth-state.js`); you
+drive it with attributes.
 
 ## The cached auth check
 
@@ -21,7 +24,7 @@ import { getAuthData, checkAuth, refreshAuthData } from '@phillipsharring/handlr
 // boolean
 await checkAuth();
 
-// { authenticated, username, permissions[] } — cached
+// { authenticated, username, permissions[] }, cached
 await getAuthData();
 
 // invalidate + re-fetch (call after login/logout)
@@ -65,7 +68,8 @@ The `auth-load` trigger fires on `htmx:afterSettle` (not `afterSwap`), so the el
 ## Permission gating in the DOM
 
 `data-requires-permission` reveals an element only when the cached permissions include
-the named permission. For **admin areas gated by URL prefix**, register the mapping
+the named permission. Like everything here it only decides what's shown; the endpoint
+behind that element still has to check the permission itself. For **admin areas gated by URL prefix**, register the mapping
 once:
 
 ```js
@@ -77,20 +81,24 @@ registerAdminPermissionPrefixes([
 ]);
 ```
 
-Navigating under a prefix without the permission redirects the user away.
+Navigating under a prefix without the permission redirects the user away (again a
+UX nicety; the admin API routes enforce the permission on the backend).
 
 ## Login modal & 401 / 403 handling
 
 The layer intercepts HTMX responses (on `htmx:beforeSwap`, capture phase) so an
 expired session never renders a broken page:
 
-- **`401`** — suppress the swap and open the login modal
+- **`401`**: suppress the swap and open the login modal
   (`openFormModal({ templateId: 'login-form-template', … })`). This is why
-  [`RequireLoginPipe`](/backend/authentication) returns a `401` JSON instead of redirecting —
+  [`RequireLoginPipe`](/backend/authentication) returns a `401` JSON instead of redirecting:
   the client decides what to show.
-- **`403`** — suppress the swap and show a "session expired" warning toast (the fresh
-  [CSRF token](./csrf) is already captured from the rotated cookie), so the user can
-  retry.
+- **`403`**: suppress the swap, then read the response's
+  [error code](/backend/api-responses#error-codes). A `CSRF_TOKEN_MISMATCH` shows a
+  "session expired" warning toast (the fresh [CSRF token](./csrf) is already captured
+  from the rotated cookie), so the user can retry. Any other 403 (a policy or a missing
+  permission said no) shows the response's message as an error toast, since retrying
+  won't help.
 
 ## Keeping in sync with the backend
 
@@ -102,6 +110,7 @@ can carry `data-header-widget` to be refreshed after each `#app` swap.
 
 ## See also
 
-- [CSRF](./csrf) — token rotation and the 403 recovery this layer performs.
+- [CSRF](./csrf): token rotation and the 403 recovery this layer performs.
+- [API Responses](/backend/api-responses#error-codes): the error codes.
 - [Authentication](/backend/authentication): the session pipes and the 401 contract.
-- [Declarative Behavior](./declarative) — `data-action="logout"` and the auth-flow verbs.
+- [Declarative Behavior](./declarative): `data-action="logout"` and the auth-flow verbs.

@@ -92,10 +92,12 @@ still hands out a token so the first mutation has one.
 ## Token rotation and 403 recovery
 
 Because the token rotates after each successful mutation, a stale in-flight token can
-occasionally produce a `403`. The frontend handles this: on a `403` the auth-state
-layer captures the fresh token (already in the rotated cookie/header) and shows a
-"session expired" warning toast, so the user can retry with the current token rather
-than hitting a dead end. See [Auth State](./auth-state).
+occasionally produce a `403` with the `CSRF_TOKEN_MISMATCH`
+[error code](/backend/api-responses#error-codes). The frontend handles this: on that
+`403` the auth-state layer captures the fresh token (already in the rotated
+cookie/header) and shows a "session expired" warning toast, so the user can retry with
+the current token rather than hitting a dead end. A `403` with any other code (a policy
+or permission said no) shows its own message instead. See [Auth State](./auth-state).
 
 ## See also
 

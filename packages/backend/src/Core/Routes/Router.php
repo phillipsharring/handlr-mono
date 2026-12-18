@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Handlr\Core\Routes;
 
+use Handlr\Api\ErrorCode;
+use Handlr\Api\Presenter;
 use Handlr\Authentication\CurrentUser;
 use Handlr\Core\Container\Container;
 use Handlr\Core\Container\ContainerInterface;
@@ -184,7 +186,7 @@ class Router
 
         if ($matchedRoute === null) {
             return $response->withStatus(Response::HTTP_NOT_FOUND)
-                ->withJson(['message' => '404 File Not Found'])
+                ->withJson($this->container->get(Presenter::class)->error('Not found.', ErrorCode::NotFound))
                 ->withHeader('X-Request-Id', $trace->getId());
         }
 

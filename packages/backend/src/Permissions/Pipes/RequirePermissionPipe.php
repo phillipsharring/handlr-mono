@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Handlr\Permissions\Pipes;
 
+use Handlr\Api\ErrorCode;
+use Handlr\Api\Presenter;
 use Handlr\Permissions\PermissionService;
 use Handlr\Core\Kernel;
 use Handlr\Core\Request;
@@ -25,7 +27,11 @@ class RequirePermissionPipe implements Pipe
 
     private ?PermissionService $permissionService = null;
 
-    public function __construct(string|array $permissions, ?PermissionService $permissionService = null)
+    public function __construct(
+        string|array $permissions,
+        ?PermissionService $permissionService = null,
+        private readonly Presenter $presenter = new Presenter(),
+    )
     {
         $this->setAuthorizationService($permissionService);
 
@@ -40,12 +46,12 @@ class RequirePermissionPipe implements Pipe
 
         if ($userPermissions === null) {
             return $response->withStatus(Response::HTTP_UNAUTHORIZED)
-                ->withJson(['error' => 'Unauthorized']);
+                ->withJson($this->presenter->error('Please log in.', ErrorCode::Unauthenticated));
         }
 
         if (!array_any($this->permissions, static fn(string $permission) => $userPermissions->hasPermission($permission))) {
             return $response->withStatus(Response::HTTP_FORBIDDEN)
-                ->withJson(['error' => 'Forbidden']);
+                ->withJson($this->presenter->error("You don't have permission to do that.", ErrorCode::PermissionDenied));
         }
 
         return $next($request, $response, $args);

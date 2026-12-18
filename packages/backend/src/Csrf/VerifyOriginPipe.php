@@ -2,6 +2,8 @@
 
 namespace Handlr\Csrf;
 
+use Handlr\Api\ErrorCode;
+use Handlr\Api\Presenter;
 use Handlr\Core\Request;
 use Handlr\Core\Response;
 use Handlr\Pipes\Pipe;
@@ -9,6 +11,10 @@ use Handlr\Pipes\Pipe;
 class VerifyOriginPipe implements Pipe
 {
     private const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
+
+    public function __construct(
+        private readonly Presenter $presenter = new Presenter(),
+    ) {}
 
     public function handle(Request $request, Response $response, array $args, callable $next): Response
     {
@@ -39,10 +45,10 @@ class VerifyOriginPipe implements Pipe
 
         if ($source !== $expectedHost) {
             return $response->withStatus(Response::HTTP_FORBIDDEN)
-                ->withJson([
-                    'status' => 'error',
-                    'message' => 'Cross-origin request rejected.',
-                ]);
+                ->withJson($this->presenter->error(
+                    'Cross-origin request rejected.',
+                    ErrorCode::OriginRejected,
+                ));
         }
 
         return $next($request, $response, $args);

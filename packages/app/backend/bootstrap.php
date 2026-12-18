@@ -76,7 +76,7 @@ function handlr_app(): array
         Dotenv::createImmutable(HANDLR_APP_ROOT)->safeLoad();
     }
 
-    $appEnv = $_ENV['APP_ENV'] ?? 'local';
+    $appEnv = $_ENV['APP_ENV'] ?? 'production';
 
     // ── Framework-level singletons ──
     // Every Handlr app needs these regardless of which modules are enabled.

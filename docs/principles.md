@@ -561,7 +561,7 @@ final class ChecklistUnderItemLimit implements Precondition
     {
         return $this->items->countFor($this->checklist->id) < 100
             ? null
-            : new Violation('A checklist holds 100 items.', 'item_limit');
+            : new Violation('A checklist holds 100 items.', 'ITEM_LIMIT');
     }
 }
 ```

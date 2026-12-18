@@ -2,6 +2,8 @@
 
 namespace Handlr\Csrf;
 
+use Handlr\Api\ErrorCode;
+use Handlr\Api\Presenter;
 use Handlr\Core\Request;
 use Handlr\Core\Response;
 use Handlr\Pipes\Pipe;
@@ -11,9 +13,10 @@ class VerifyCsrfTokenPipe implements Pipe
     private const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
     private const HEADER = 'X-CSRF-Token';
 
-    public function __construct(private readonly CsrfService $csrf)
-    {
-    }
+    public function __construct(
+        private readonly CsrfService $csrf,
+        private readonly Presenter $presenter = new Presenter(),
+    ) {}
 
     public function handle(Request $request, Response $response, array $args, callable $next): Response
     {
@@ -25,10 +28,10 @@ class VerifyCsrfTokenPipe implements Pipe
 
         if (!$this->csrf->validateToken($token)) {
             return $response->withStatus(Response::HTTP_FORBIDDEN)
-                ->withJson([
-                    'status' => 'error',
-                    'message' => 'CSRF token invalid or missing.',
-                ]);
+                ->withJson($this->presenter->error(
+                    'Your session expired. Please try again.',
+                    ErrorCode::CsrfTokenMismatch,
+                ));
         }
 
         $response = $next($request, $response, $args);

@@ -8,6 +8,14 @@ target). It co-versions in lockstep with the framework; this file records change
 
 ### Changed
 
+- **Production is the default environment.** `config.php` (and `bootstrap.php`)
+  treat a missing `APP_ENV` as `production`, so exception details stay hidden unless you
+  set `APP_ENV=local` (as `.env.example` does). An app made before 0.21: change
+  `$_ENV['APP_ENV'] ?? 'local'` to `?? 'production'` in `app/config.php`.
+- **`public/index.php`'s last-resort error handler stops leaking.** It sent the
+  exception message to the client everywhere and the trace outside production. It now
+  sends `SERVER_ERROR` with "Something bad happened.", and the details only when
+  `APP_DEBUG=true` and `APP_ENV` isn't `production`.
 - **Pipes call `Presenter::error()`** (was `invariantError()`), and so do the
   `make:scaffold` pipe stubs.
 - **Tailwind scans `backend/resources/views/`**, so classes used in server-rendered

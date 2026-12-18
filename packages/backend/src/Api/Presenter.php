@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Handlr\Api;
 
+use BackedEnum;
 use Handlr\Database\Record;
 
 class Presenter implements PresenterInterface
@@ -108,13 +109,12 @@ class Presenter implements PresenterInterface
     }
 
     /** {@inheritDoc} */
-    public function validationError(?string $message = null, array $fieldErrors = []): array
-    {
-        $response = ['status' => 'error'];
-
-        if ($message !== null) {
-            $response['message'] = $message;
-        }
+    public function validationError(
+        ?string $message = null,
+        array $fieldErrors = [],
+        BackedEnum|string $code = ErrorCode::ValidationFailed,
+    ): array {
+        $response = $this->error($message, $code);
 
         if (!empty($fieldErrors)) {
             $response['errors'] = $fieldErrors;
@@ -124,9 +124,12 @@ class Presenter implements PresenterInterface
     }
 
     /** {@inheritDoc} */
-    public function error(?string $message = null): array
+    public function error(?string $message = null, BackedEnum|string $code = ErrorCode::Error): array
     {
-        $response = ['status' => 'error'];
+        $response = [
+            'status' => 'error',
+            'code' => $code instanceof BackedEnum ? (string) $code->value : $code,
+        ];
 
         if ($message !== null) {
             $response['message'] = $message;

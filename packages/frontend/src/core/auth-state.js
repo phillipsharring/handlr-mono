@@ -2,7 +2,7 @@
 // Auth-gated UI
 // ---------------------------
 // Manages authentication state visibility, auth-gated widget triggering,
-// admin permission checks, login modal, and 401 interception.
+// admin permission checks, login modal, and 401 / 403 interception.
 // Fully self-registering — import for side effects only.
 
 import htmx from '../lib/htmx.js';
@@ -10,6 +10,7 @@ import { checkAuth, getAuthData, refreshAuthData } from '../auth.js';
 import { isGlobalModalOpen } from '../ui/index.js';
 import { openFormModal } from '../ui/modal-form.js';
 import { HandlrToast } from '../ui/toast.js';
+import { ErrorCode, readError } from './error-codes.js';
 
 // ---------------------------
 // Header widget refresh
@@ -208,10 +209,22 @@ document.body.addEventListener('htmx:beforeSwap', (e) => {
         e.detail.shouldSwap = false;
         showLoginModal();
     } else if (xhr?.status === 403) {
-        // CSRF failure — the response includes a fresh token (captured by
-        // the htmx:afterRequest hook in csrf.js), so the next request will work.
         e.detail.shouldSwap = false;
-        HandlrToast.show({ message: 'Session expired, please try again.', status: 'warning' });
+        const error = readError(xhr);
+
+        // A body without a code comes from an older backend; its 403s were
+        // CSRF failures, so treat it like one.
+        if (!error?.code || error.code === ErrorCode.CSRF_TOKEN_MISMATCH) {
+            // The response carries a fresh token (captured by the
+            // htmx:afterRequest hook in csrf.js), so retrying will work.
+            HandlrToast.show({ message: 'Session expired, please try again.', status: 'warning' });
+        } else {
+            // Not allowed (a policy or a missing permission): retrying won't help.
+            HandlrToast.show({
+                message: error.message || "You don't have permission to do that.",
+                status: 'error',
+            });
+        }
     }
 }, true); // Use capture to run before other beforeSwap handlers
 

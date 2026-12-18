@@ -188,7 +188,7 @@ async function runConfirmRequest({ method, url, payload, refreshTarget, trigger,
                 HandlrToast?.show?.({ message: 'Done.', status: 'success' });
             }
         } else {
-            const msg = data?.error || data?.message || `Request failed (${res.status})`;
+            const msg = data?.message || data?.error || `Request failed (${res.status})`;
             HandlrToast?.show?.({ message: String(msg), status: 'error' });
             throw new Error(String(msg));
         }

@@ -31,8 +31,9 @@ interface Precondition
 }
 ```
 
-`Violation` carries a `message` and an optional `code`. `null` is the boring "fine"
-case; a `Violation` carries the reason with it.
+`Violation` carries a `message` and an optional `code` (an
+[error code](./api-responses#error-codes) of your own, like `ITEM_LIMIT`). `null` is the
+boring "fine" case; a `Violation` carries the reason with it.
 
 ## One class per rule
 
@@ -55,7 +56,7 @@ final class ChecklistUnderItemLimit implements Precondition
             return null;
         }
 
-        return new Violation('A checklist holds 100 items.', 'item_limit');
+        return new Violation('A checklist holds 100 items.', 'ITEM_LIMIT');
     }
 }
 ```
@@ -85,7 +86,10 @@ final class PostImportChecklist implements Pipe
     ): Response {
         if ($violation = $this->planIncludesImport->check()) {
             return $response->withJson(
-                $this->presenter->error($violation->message),
+                $this->presenter->error(
+                    $violation->message,
+                    $violation->code ?? ErrorCode::PreconditionFailed,
+                ),
                 Response::HTTP_CONFLICT,
             );
         }
@@ -117,5 +121,5 @@ if ($violation = $this->underItemLimit->check()) {
 ## See also
 
 - [Authorization](./authorization): rules that *do* depend on who's asking.
-- [API Responses](./api-responses): `error()`, the response for a broken rule.
+- [API Responses](./api-responses): `error()` and its codes, the response for a broken rule.
 - [Principles](/principles): why it's one class per rule.

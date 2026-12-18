@@ -30,7 +30,10 @@
  */
 return [
     'app' => [
-        'env' => $_ENV['APP_ENV'] ?? 'local',
+        // Both fail closed: no APP_ENV means production, and debug output
+        // (exception details on a 500) never shows in production, even with
+        // APP_DEBUG=true. See Handlr\Config\Environment.
+        'env' => $_ENV['APP_ENV'] ?? 'production',
         'debug' => ($_ENV['APP_DEBUG'] ?? 'false') === 'true',
         // Service providers run during bootstrap. Order matters: each provider's
         // register() phase runs in declared order, then every boot() runs in
