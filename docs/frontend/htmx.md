@@ -64,9 +64,22 @@ stashes `meta.table_sorts` for
 [table sorting](./runtime) and can render pagination into a `data-pagination-target`.
 
 > [!TIP] Template gotchas
-> - An <code v-pre>{{#if}}</code> used as a bare HTML attribute inside a `<template>`
->   gets mangled — split the element into <code v-pre>{{#if}}</code> /
->   <code v-pre>{{else}}</code> branches between tags instead.
+> - Don't put an <code v-pre>{{#if}}</code> *inside* a tag. The browser parses the
+>   `<template>` as HTML before Handlebars ever sees it, and Handlebars syntax in the
+>   middle of a tag gets torn apart as if it were attribute names. Put the
+>   <code v-pre>{{#if}}</code> outside the tag and write the whole element in each branch:
+>
+>   ```handlebars
+>   <!-- Breaks: the {{#if}} is inside the <option> tag -->
+>   <option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>
+>
+>   <!-- Works: the {{#if}} wraps whole elements -->
+>   {{#if selected}}
+>     <option value="{{id}}" selected>{{name}}</option>
+>   {{else}}
+>     <option value="{{id}}">{{name}}</option>
+>   {{/if}}
+>   ```
 > - A self-loading element that should render a template (not swap raw HTML) needs
 >   `hx-target="this"` + `hx-select="unset"` to override the body's `#app` targeting.
 

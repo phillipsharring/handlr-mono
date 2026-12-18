@@ -6,9 +6,8 @@ pattern. It separates HTTP concerns from business logic, and makes object-level
 authorization structural rather than something you remember to check.
 
 The design bias is **explicit over magic**: constructor injection everywhere, no
-static global state, small interfaces you can read top to bottom. It is not a
-framework pretending to be Laravel — there are no facades and nothing resolves out of
-a hidden global.
+static global state, small interfaces you can read top to bottom. There are no facades,
+and nothing resolves out of a hidden global.
 
 ## The core abstractions
 
