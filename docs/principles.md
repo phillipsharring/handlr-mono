@@ -52,6 +52,7 @@ public function handle(
 ```php
 public function __construct(
     private CurrentUser $currentUser,
+    private CacheInterface $cache, // any PSR-16 cache you bind
     private ChecklistsTable $checklists,
     private Presenter $presenter,
 ) {}
@@ -108,12 +109,16 @@ public function __construct(
 ) {}
 
 // in a test:
-$handler = new PriceOrderHandler(new FakeTaxRates(['NC' => 0.0475]), new HandlerResult());
+$handler = new PriceOrderHandler(
+    new FakeTaxRates(['NC' => 0.0475]),
+    new HandlerResult(),
+);
 ```
 
 **Interfaces say what a class does, not what it needs.** Handlr's interfaces leave the
-constructor out, so your class can ask for whatever it needs. One policy needs a query
-class; another needs a clock and a config value. Both implement the same `Policy`,
+constructor out, so your class can ask for whatever it needs. (A few base classes you
+extend, like `Table` and `Query`, do have constructors; those are parent classes, not
+interfaces.) One policy needs a query class; another needs a clock and a config value. Both implement the same `Policy`,
 because `Policy` only cares about `consult()`. The one exception is on purpose:
 `HandlerInput` *does* declare its constructor, because the framework builds your input
 itself, straight from the request, so every input has to accept the same two arguments.
