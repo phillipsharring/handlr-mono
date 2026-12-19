@@ -50,8 +50,9 @@ closures and runs it (`src/Core/Routes/Pipeline.php`).
 
 ## Handler
 
-A **Handler** is one unit of business logic. It has no HTTP awareness — no
-`Request`, no `Response`.
+A **Handler** is one unit of business logic. It has no HTTP awareness: no
+`Request`, no `Response`, no session, no cookies. The pipe reads those into the input
+and writes the result back out to them.
 
 ```php
 interface Handler

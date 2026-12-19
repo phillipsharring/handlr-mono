@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Auth\Login;
 
 use App\Auth\Login\Domain\Events\UserLoggedInEvent;
+use App\Auth\RememberTokens;
 use App\Users\Data\UsersTable;
 use App\Users\Domain\UserRecord;
 use Handlr\Core\EventManager;
@@ -12,13 +13,19 @@ use Handlr\Database\DatabaseException;
 use Handlr\Handlers\Handler;
 use Handlr\Handlers\HandlerInput;
 use Handlr\Handlers\HandlerResult;
-use Handlr\Session\SessionInterface;
 
+/**
+ * Checks the credentials and, for remember me, issues a token. Starting the
+ * session and setting the cookie are HTTP, so PostLoginAttempt does them.
+ *
+ * ok() data: the user. ok() meta: `remember_token`, the raw token, when one
+ * was issued.
+ */
 class LoginHandler implements Handler
 {
     public function __construct(
         private UsersTable $users,
-        private SessionInterface $session,
+        private RememberTokens $rememberTokens,
         private EventManager $eventManager,
         private HandlerResult $result
     ) {}
@@ -46,22 +53,9 @@ class LoginHandler implements Handler
             return $this->result->fail(['This account has been blocked.']);
         }
 
-        $this->session->regenerate();
-        $this->session->set('user_id', $user->id);
-
-        // Remember me — store token and set persistent cookie
+        $meta = [];
         if ($input->remember_me) {
-            $token = bin2hex(random_bytes(32));
-            $user->remember_token = $token;
-            $this->users->update($user);
-
-            setcookie('remember_token', $token, [
-                'expires' => time() + (30 * 24 * 60 * 60), // 30 days
-                'path' => '/',
-                'httponly' => true,
-                'samesite' => 'Lax',
-                'secure' => ($_SERVER['HTTPS'] ?? '') === 'on',
-            ]);
+            $meta['remember_token'] = $this->rememberTokens->issue($user);
         }
 
         // Dispatch login event for Daily Tribute and other on_login effects
@@ -69,6 +63,6 @@ class LoginHandler implements Handler
             'user_id' => $user->id,
         ]));
 
-        return $this->result->ok($user);
+        return $this->result->ok($user, $meta);
     }
 }

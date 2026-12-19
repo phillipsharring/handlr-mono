@@ -669,6 +669,50 @@ public function events(): array
 }
 ```
 
+**The session and cookies are HTTP too.** They arrive with a request and leave with a
+response, so they belong to pipes, the same as `Request` and `Response`. A handler gets
+what it needs from its input, and anything that has to go back out to the browser comes
+back in its result. The pipe reads the session into the input and writes the result into
+the session and cookies. A listener is the clearest case: an event can fire from a
+command-line script, where there's no session and no cookie at all.
+
+**Not this:** the handler reaches up for the session and sets a cookie itself.
+
+```php
+public function handle(HandlerInput $input): HandlerResult
+{
+    $userId = $this->session->get('user_id');
+    $this->rememberTokens->forget($userId);
+    setcookie('remember_token', '', ['expires' => time() - 3600]);
+    $this->session->destroy();
+
+    return $this->result->ok();
+}
+```
+
+**This:** the pipe hands the handler the user, and does the HTTP part itself.
+
+```php
+// the handler: forget this user's remember-me token
+public function handle(LogoutInput|HandlerInput $input): HandlerResult
+{
+    if ($input->user_id !== null) {
+        $this->rememberTokens->forget($input->user_id);
+    }
+
+    return $this->result->ok();
+}
+
+// the pipe
+$this->handler->handle(new LogoutInput(['user_id' => $this->session->get('user_id')]));
+$this->authCookies->clearRememberToken();
+$this->session->destroy();
+```
+
+> **In plain terms:** if a handler needs to know who's logged in, the pipe tells it. The
+> app skeleton has a test (`tests/Feature/HandlerBoundaryTest.php`) that fails when a
+> handler asks for the request, the response, the session or a cookie.
+
 ## The frontend is a toolkit, not a framework
 
 **Your app calls it; it doesn't run your app.** A framework takes over: it owns

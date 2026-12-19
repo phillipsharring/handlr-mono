@@ -64,12 +64,41 @@ rg -n 'is_array\(\$input' backend/app
   the handler instead of `$input['id']`.
 - `$handler->handle()` with no argument (the skeleton's `GetLogout` did this): pass
   `new NoInput()` (`Handlr\Handlers\NoInput`), and drop the handler's `= []` default.
+  For logout specifically, see the next item: it ends up with a real input.
 - A handler reading `$input['...']` is getting an array from somewhere, even if the
   first search missed it (an array built first and passed in a variable).
 
 Then narrow signatures to `HandlerInput $input` as you touch them. Don't narrow a
 handler in a module that still supports older framework versions: on 0.22 and below,
 the interface requires the `array`.
+
+**Handlers that touch the session or cookies.** Not required by the framework, but the
+skeleton no longer does it, and its `HandlerBoundaryTest` fails on it (see
+[Principles](/principles#business-logic-doesn-t-know-about-http)).
+
+```bash
+rg -n 'SessionInterface|setcookie|\$_COOKIE|\$_SESSION|\$_SERVER' backend/app -g '*Handler.php' -g '*Listener.php'
+```
+
+In the skeleton's auth code that was signup, login and logout. Compare the app against
+a fresh skeleton's `app/Auth/`:
+
+- **New:** `AuthCookies` (cookie flags, set and clear the remember-me cookie, session
+  cookie settings), `RememberTokens` (issue, look up and forget a token; stores its
+  SHA-256, never the token), `Logout/LogoutInput`.
+- **Moved to the pipes:** `PostSignup` and `PostLoginAttempt` start the session;
+  `PostLoginAttempt` sets the remember-me cookie from the handler's
+  `meta['remember_token']`; `GetLogout` passes the user to `LogoutHandler`, then clears
+  the cookie and ends the session.
+- **`bootstrap.php`** calls `AuthCookies::configureSession()` after config loads, so
+  PHP's session cookie is HttpOnly, SameSite=Lax, and Secure outside `local` and
+  `testing`.
+- **Cookies are Secure by environment now, not by `$_SERVER['HTTPS']`,** which is never
+  "on" behind a proxy or CDN that ends TLS. Check the server's `APP_ENV`.
+- **Remember-me tokens are stored hashed.** Tokens issued before the upgrade don't
+  match, so everyone who ticked "remember me" logs in once more.
+
+Copy the boundary test into `tests/Feature/` too, so it stays fixed.
 
 ## 0.22
 

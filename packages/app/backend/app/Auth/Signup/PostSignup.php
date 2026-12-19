@@ -9,6 +9,7 @@ use Handlr\Api\Presenter;
 use Handlr\Core\Request;
 use Handlr\Core\Response;
 use Handlr\Pipes\Pipe;
+use Handlr\Session\SessionInterface;
 
 class PostSignup implements Pipe
 {
@@ -16,6 +17,7 @@ class PostSignup implements Pipe
         private SignupHandler $handler,
         private ValidatedInputFactory $factory,
         private Presenter $presenter,
+        private SessionInterface $session,
     ) {}
 
     public function handle(Request $request, Response $response, array $args, callable $next): Response
@@ -40,6 +42,10 @@ class PostSignup implements Pipe
             return $response->withStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
                 ->withJson($this->presenter->error($message));
         }
+
+        // Signed up means signed in.
+        $this->session->regenerate();
+        $this->session->set('user_id', $result->data->id);
 
         return $response->withStatus(Response::HTTP_OK)
             ->withJson(

@@ -40,6 +40,7 @@ if (!defined('HANDLR_APP_ROOT')) {
 
 const HANDLR_APP_APP_PATH = __DIR__ . '/app';
 
+use App\Auth\AuthCookies;
 use Dotenv\Dotenv;
 use Handlr\Config\Loader;
 use Handlr\Core\Container\Container;
@@ -99,6 +100,13 @@ function handlr_app(): array
     // Lock the database in as a singleton AFTER config is loaded so the lazy
     // PDO has its DSN/credentials available on first connect.
     $container->singleton(DbInterface::class, $container->get(DbInterface::class));
+
+    // PHP's session cookie flags, before anything starts a session (the Kernel
+    // does, later). After config, because the Secure flag comes from app.env.
+    // Web only: the CLI has no cookies. See App\Auth\AuthCookies.
+    if (PHP_SAPI !== 'cli') {
+        $container->get(AuthCookies::class)->configureSession();
+    }
 
     // ── Service providers ──
     // Build the registry from `app.providers`, run the register() phase, fill

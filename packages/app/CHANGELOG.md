@@ -8,8 +8,20 @@ target). It co-versions in lockstep with the framework; this file records change
 
 - Every handler and listener declares `handle(HandlerInput $input)` (or a specific input
   class plus `HandlerInput`), with no `array`.
-- `GetLogout` calls `LogoutHandler` with `new NoInput()`; `LogoutHandler` no longer
-  defaults its input to `[]`.
+- **Handlers stay below HTTP.** Signup, login and logout no longer touch the session or
+  cookies; their pipes do. `LoginHandler` returns a new remember-me token in
+  `meta['remember_token']` and `PostLoginAttempt` sets the cookie. `LogoutHandler`
+  takes a `LogoutInput` (the user) and forgets their token; `GetLogout` clears the cookie
+  and ends the session. New `tests/Feature/HandlerBoundaryTest.php` fails when a handler
+  or listener takes `Request`, `Response`, `SessionInterface` or `AuthCookies`, or uses a
+  superglobal or a header/cookie/session function.
+- **`App\Auth\AuthCookies`**: one place for the remember-me cookie and PHP's session
+  cookie flags (`bootstrap.php` calls `configureSession()`: HttpOnly, SameSite=Lax).
+  Secure comes from `Environment` (everything but `local` and `testing`), not
+  `$_SERVER['HTTPS']`, which is never "on" behind a proxy that ends TLS.
+- **`App\Auth\RememberTokens`**: remember-me tokens are stored as their SHA-256, never
+  raw. Tokens issued before this don't match; those users log in once more. A blocked
+  account is no longer signed in by its cookie.
 
 ## 0.21.0
 

@@ -12,14 +12,16 @@ use Handlr\Core\EventManager;
 use Handlr\Handlers\Handler;
 use Handlr\Handlers\HandlerInput;
 use Handlr\Handlers\HandlerResult;
-use Handlr\Session\SessionInterface;
 
+/**
+ * Creates the account. Logging the new user in is HTTP (the session), so
+ * PostSignup does it.
+ */
 class SignupHandler implements Handler
 {
     public function __construct(
         private UsersTable $users,
         private ReservedUsernames $reservedUsernames,
-        private SessionInterface $session,
         private EventManager $eventManager,
         private HandlerResult $result,
     ) {}
@@ -56,10 +58,6 @@ class SignupHandler implements Handler
         $this->eventManager->dispatch('user.signed_up', new UserSignedUpEvent([
             'user_id' => $user->id,
         ]));
-
-        // Auto-login
-        $this->session->regenerate();
-        $this->session->set('user_id', $user->id);
 
         return $this->result->ok($user);
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Auth\Login;
 
+use App\Auth\AuthCookies;
 use Handlr\Permissions\PermissionService;
 use Handlr\Handlers\ValidatedInputFactory;
 use Handlr\Api\Presenter;
@@ -11,6 +12,7 @@ use Handlr\Core\Request;
 use Handlr\Core\Response;
 use Handlr\Database\DatabaseException;
 use Handlr\Pipes\Pipe;
+use Handlr\Session\SessionInterface;
 
 class PostLoginAttempt implements Pipe
 {
@@ -18,7 +20,9 @@ class PostLoginAttempt implements Pipe
         private readonly LoginHandler $handler,
         private readonly ValidatedInputFactory $factory,
         private readonly Presenter $presenter,
-        private readonly PermissionService $authService
+        private readonly PermissionService $authService,
+        private readonly SessionInterface $session,
+        private readonly AuthCookies $authCookies,
     ) {}
 
     /**
@@ -43,6 +47,13 @@ class PostLoginAttempt implements Pipe
         if (!$result?->success) {
             return $response->withStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
                 ->withJson($this->presenter->error($result->errors[0] ?? null));
+        }
+
+        $this->session->regenerate();
+        $this->session->set('user_id', $result->data->id);
+
+        if (isset($result->meta['remember_token'])) {
+            $this->authCookies->setRememberToken($result->meta['remember_token']);
         }
 
         $redirectUrl = $this->determineRedirectUrl();
