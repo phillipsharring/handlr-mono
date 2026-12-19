@@ -23,7 +23,7 @@ class ForgotPasswordHandler implements Handler
         private readonly HandlerResult $result
     ) {}
 
-    public function handle(array|HandlerInput $input): ?HandlerResult
+    public function handle(HandlerInput $input): ?HandlerResult
     {
         $user = $this->users->findFirst([], ['email' => $input->email]);
 

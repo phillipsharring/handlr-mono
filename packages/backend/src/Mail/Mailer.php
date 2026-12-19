@@ -22,7 +22,7 @@ use Psr\Log\LoggerInterface;
  * {
  *     public function __construct(private Mailer $mailer) {}
  *
- *     public function handle(array|HandlerInput $input): ?HandlerResult
+ *     public function handle(HandlerInput $input): ?HandlerResult
  *     {
  *         $this->mailer->send(
  *             $this->mailer->message()

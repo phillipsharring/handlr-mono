@@ -22,7 +22,7 @@ class SendVerificationEmailListener implements Handler
         private readonly Config $config,
     ) {}
 
-    public function handle(array|HandlerInput $input): ?HandlerResult
+    public function handle(HandlerInput $input): ?HandlerResult
     {
         $user = $this->users->findById($input->user_id);
         if (!$user) return null;

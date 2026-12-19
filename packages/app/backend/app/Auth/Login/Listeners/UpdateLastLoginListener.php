@@ -16,7 +16,7 @@ class UpdateLastLoginListener implements Handler
         private UsersTable $users,
     ) {}
 
-    public function handle(UserLoggedInEvent|HandlerInput|array $input): ?HandlerResult
+    public function handle(UserLoggedInEvent|HandlerInput $input): ?HandlerResult
     {
         $user = $this->users->findById($input->user_id);
         if (!$user) {

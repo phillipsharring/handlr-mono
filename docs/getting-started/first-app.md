@@ -156,7 +156,7 @@ class ListWidgetsHandler implements Handler
         private HandlerResult $result,
     ) {}
 
-    public function handle(array|HandlerInput $input): ?HandlerResult
+    public function handle(HandlerInput $input): ?HandlerResult
     {
         $widgets = $this->widgets->findWhere([], [], [['name', 'ASC']]);
 

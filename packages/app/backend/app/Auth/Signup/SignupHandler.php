@@ -24,7 +24,7 @@ class SignupHandler implements Handler
         private HandlerResult $result,
     ) {}
 
-    public function handle(SignupInput|HandlerInput|array $input): ?HandlerResult
+    public function handle(SignupInput|HandlerInput $input): ?HandlerResult
     {
         if (!preg_match('/^[a-zA-Z0-9_]+$/', $input->username)) {
             return $this->result->fail(['Username may only contain letters, numbers, and underscores.']);

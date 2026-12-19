@@ -79,7 +79,7 @@ use SessionHandlerInterface;
  *         private HandlerResult $result
  *     ) {}
  *
- *     public function handle(array|HandlerInput $input): ?HandlerResult
+ *     public function handle(HandlerInput $input): ?HandlerResult
  *     {
  *         $this->session->destroy();
  *         return $this->result->ok(['message' => 'Logged out']);

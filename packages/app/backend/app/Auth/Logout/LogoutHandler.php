@@ -18,7 +18,7 @@ class LogoutHandler implements Handler
         private readonly HandlerResult $result
     ) {}
 
-    public function handle(HandlerInput|array $input = []): HandlerResult
+    public function handle(HandlerInput $input): HandlerResult
     {
         // Clear remember token
         $userId = $this->session->get('user_id');

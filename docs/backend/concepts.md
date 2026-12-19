@@ -56,13 +56,18 @@ A **Handler** is one unit of business logic. It has no HTTP awareness — no
 ```php
 interface Handler
 {
-    public function handle(array|HandlerInput $input): ?HandlerResult;
+    public function handle(HandlerInput $input): ?HandlerResult;
 }
 ```
 
 The same handler runs whether the input came from an HTTP pipe or an
 [event dispatch](./events). That symmetry is the point: business logic is written
 once and reused.
+
+It always takes the same shape: a `HandlerInput`. A pipe builds one from the request, an
+event is one, and a handler that needs nothing gets `new NoInput()`. A raw array is a
+`TypeError`, so a missing input class shows up where you call the handler, not as a
+`null` field later.
 
 > [!TIP] Handlr the framework, Handler the class
 > The framework's name drops the "e", Flickr-era style. The code doesn't: it's

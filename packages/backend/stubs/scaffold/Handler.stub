@@ -17,7 +17,7 @@ class {{className}}Handler implements Handler
         private HandlerResult $result,
     ) {}
 
-    public function handle(array|HandlerInput $input): ?HandlerResult
+    public function handle(HandlerInput $input): ?HandlerResult
     {
         return $this->result->ok([]);
     }

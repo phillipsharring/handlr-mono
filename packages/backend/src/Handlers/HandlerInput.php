@@ -74,7 +74,7 @@ use Handlr\Validation\Validator;
  * ```php
  * class CreateUserHandler implements Handler
  * {
- *     public function handle(array|HandlerInput $input): ?HandlerResult
+ *     public function handle(HandlerInput $input): ?HandlerResult
  *     {
  *         // Type-safe access to validated properties
  *         $user = new UserRecord([

@@ -27,6 +27,50 @@ you're moving to.
 
 The searches below use `rg` (ripgrep), run from the app's root. `grep -rn` works too.
 
+## 0.23
+
+Backend only. A handler takes one shape now: a `HandlerInput`. See
+[Principles](/principles) for why.
+
+### Required
+
+**`dispatch()` won't take an array.** It takes a `HandlerInput`, and the payload is no
+longer optional.
+
+```bash
+rg -n "dispatch\('[^']+',\s*\[" backend/app
+rg -n "dispatch\('[^']+'\)" backend/app
+```
+
+Make an event class that implements `HandlerInput`, like the skeleton's
+`UserLoggedInEvent`, and dispatch that.
+
+### Check
+
+**Handlers that still get arrays.** These keep working for now: a handler that declares
+`array|HandlerInput $input` still loads, because PHP lets a class accept more than its
+interface asks for. They break the day someone narrows that handler, so fix them while
+you're here.
+
+```bash
+rg -n -- '->handle\(\[' backend/app
+rg -n -- '->handle\(\)' backend/app
+rg -n '\$input\[' backend/app
+rg -n 'is_array\(\$input' backend/app
+```
+
+- `$handler->handle(['id' => $id])`: give the handler a small input class and pass
+  that: `$handler->handle(new DeleteThingInput(['id' => $id]))`. Read `$input->id` in
+  the handler instead of `$input['id']`.
+- `$handler->handle()` with no argument (the skeleton's `GetLogout` did this): pass
+  `new NoInput()` (`Handlr\Handlers\NoInput`), and drop the handler's `= []` default.
+- A handler reading `$input['...']` is getting an array from somewhere, even if the
+  first search missed it (an array built first and passed in a variable).
+
+Then narrow signatures to `HandlerInput $input` as you touch them. Don't narrow a
+handler in a module that still supports older framework versions: on 0.22 and below,
+the interface requires the `array`.
+
 ## 0.22
 
 Frontend only. If the app imports `@phillipsharring/handlr-frontend/init`, most of this

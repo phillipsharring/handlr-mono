@@ -47,9 +47,9 @@ class EventManager
      * If no handlers are registered for the event, this is a no-op.
      *
      * @param string $eventName The event identifier to dispatch
-     * @param array|HandlerInput $input Data to pass to each handler
+     * @param HandlerInput $input The event payload, passed to each handler
      */
-    public function dispatch(string $eventName, array|HandlerInput $input = []): void
+    public function dispatch(string $eventName, HandlerInput $input): void
     {
         foreach ($this->handlers[$eventName] ?? [] as $handler) {
             $handler->handle($input);

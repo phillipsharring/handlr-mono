@@ -89,7 +89,7 @@ LLMs default to the magic-framework habits Handlr rejects. When generating code:
 
 ## Handlers, validation, responses
 
-- [Handlers/Handler.php](src/Handlers/Handler.php): `handle(array|HandlerInput): ?HandlerResult` — HTTP-agnostic business logic, reused for HTTP *and* events. [HandlerResult.php](src/Handlers/HandlerResult.php): `ok($data,$meta)/fail($errors,$meta)`. [ValidatedInputFactory.php](src/Handlers/ValidatedInputFactory.php): the Pipe→Handler validation seam (route params + JSON body + server extras → validated typed input).
+- [Handlers/Handler.php](src/Handlers/Handler.php): `handle(HandlerInput): ?HandlerResult`: HTTP-agnostic business logic, reused for HTTP *and* events. [HandlerResult.php](src/Handlers/HandlerResult.php): `ok($data,$meta)/fail($errors,$meta)`. [NoInput.php](src/Handlers/NoInput.php): the input for a handler that needs none (no raw arrays). [ValidatedInputFactory.php](src/Handlers/ValidatedInputFactory.php): the Pipe→Handler validation seam (route params + JSON body + server extras → validated typed input).
 - [Validation/Validator.php](src/Validation/Validator.php): rule engine. Rules are an **array per field**, `['required', 'string|trim,max:120']`: inside one rule, `|` separates the name from its comma-separated arguments (`key:value` or a bare flag). Rules + sanitizers under `Validation/Rules` and `Validation/Sanitizers`. Inputs extend [ValidatedInput.php](src/Validation/ValidatedInput.php) and copy values from `sanitized()` after `runValidation()` passes. Output escaping is separate: see Views.
 - [Api/Presenter.php](src/Api/Presenter.php): the JSON envelope. `withData/withSingleData/fromRecord/withMeta/only/without` then terminal `success/warning/validationError/error`.
 

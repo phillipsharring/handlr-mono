@@ -26,7 +26,7 @@ class LoginHandler implements Handler
     /**
      * @throws DatabaseException
      */
-    public function handle(LoginInput|HandlerInput|array $input): ?HandlerResult
+    public function handle(LoginInput|HandlerInput $input): ?HandlerResult
     {
         $email = $input->email;
         $password = $input->password;

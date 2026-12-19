@@ -17,7 +17,7 @@ class UpdatePasswordHandler implements Handler
         private HandlerResult $result,
     ) {}
 
-    public function handle(ProfileInput|HandlerInput|array $input): ?HandlerResult
+    public function handle(ProfileInput|HandlerInput $input): ?HandlerResult
     {
         /** @var UserRecord|null $user */
         $user = $this->table->findById($input->user_id);

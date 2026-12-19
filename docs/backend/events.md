@@ -19,11 +19,31 @@ logic written for an HTTP request runs unchanged as an event listener.
 ```php
 $events->register('checklist.item.checked', $markCompletedListener);
 // runs every listener, in order
-$events->dispatch('checklist.item.checked', $input);
+$events->dispatch('checklist.item.checked', new ItemCheckedEvent(['checklist_id' => $id]));
 ```
 
-`dispatch()` runs each registered listener synchronously,
-in registration order, passing the same input a handler would receive.
+`dispatch()` runs each registered listener synchronously, in registration order, and
+hands every one the same event object.
+
+## Events are inputs
+
+An event is a `HandlerInput`: a small class that names the fields its listeners read.
+That's what lets a listener be a plain handler.
+
+```php
+final class ItemCheckedEvent implements HandlerInput
+{
+    public string $checklist_id;
+
+    public function __construct(array $body = [], ?Validator $validator = null)
+    {
+        $this->checklist_id = $body['checklist_id'] ?? '';
+    }
+}
+```
+
+`dispatch()` won't take a raw array. A typo in an event's field name then shows up in
+one class you can read, instead of as a `null` in a listener three hops away.
 
 ## Registering listeners
 
@@ -57,7 +77,7 @@ final class MarkChecklistCompletedListener implements Handler
 {
     public function __construct(private ChecklistsTable $table) {}
 
-    public function handle(array|HandlerInput $input): ?HandlerResult
+    public function handle(HandlerInput $input): ?HandlerResult
     {
         // ...mark the checklist complete when all items are done...
         return null;

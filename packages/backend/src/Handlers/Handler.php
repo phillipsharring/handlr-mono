@@ -22,9 +22,8 @@ namespace Handlr\Handlers;
  *         private HandlerResult $result
  *     ) {}
  *
- *     public function handle(array|HandlerInput $input): ?HandlerResult
+ *     public function handle(HandlerInput $input): ?HandlerResult
  *     {
- *         // $input is typically a typed HandlerInput object
  *         $user = new UserRecord([
  *             'name' => $input->name,
  *             'email' => $input->email,
@@ -74,20 +73,24 @@ namespace Handlr\Handlers;
  * ```php
  * // CLI command
  * $handler = $container->get(CreateUserHandler::class);
- * $result = $handler->handle(['name' => 'John', 'email' => 'john@example.com']);
+ * $result = $handler->handle(new CreateUserInput(['name' => 'John', 'email' => 'john@example.com']));
  *
- * // Event listener
- * $handler->handle($event->payload);
+ * // Event listener: events are HandlerInputs too
+ * $eventManager->dispatch('user.created', new UserCreatedEvent(['user_id' => $user->id]));
  * ```
+ *
+ * A handler takes exactly one shape: a HandlerInput. Passing a raw array is a
+ * TypeError, so a missing input class fails loud at the call site instead of
+ * surfacing later as a null field.
  */
 interface Handler
 {
     /**
      * Execute the handler's business logic.
      *
-     * @param array|HandlerInput $input Raw array or typed input object
+     * @param HandlerInput $input Typed input object (an event payload is one too)
      *
      * @return HandlerResult|null Result with success/failure status and data
      */
-    public function handle(array|HandlerInput $input): ?HandlerResult;
+    public function handle(HandlerInput $input): ?HandlerResult;
 }

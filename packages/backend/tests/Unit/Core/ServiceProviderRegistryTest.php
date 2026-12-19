@@ -11,15 +11,21 @@ use Handlr\Core\Routes\Router;
 use Handlr\Handlers\Handler;
 use Handlr\Handlers\HandlerInput;
 use Handlr\Handlers\HandlerResult;
+use Handlr\Validation\Validator;
 
 // ── Fixtures ──
 
 class RegistryTestListener implements Handler
 {
-    public function handle(HandlerInput|array $input): ?HandlerResult
+    public function handle(HandlerInput $input): ?HandlerResult
     {
         return null;
     }
+}
+
+class RegistryTestEvent implements HandlerInput
+{
+    public function __construct(array $body = [], ?Validator $validator = null) {}
 }
 
 class RegistryTestProviderA extends ServiceProvider
@@ -152,7 +158,7 @@ it('resolves listeners through the container and registers them with EventManage
     $registry->applyEvents($eventManager);
 
     // Dispatch should not throw — listener resolved + registered cleanly.
-    $eventManager->dispatch('a.fired', []);
+    $eventManager->dispatch('a.fired', new RegistryTestEvent());
     expect(true)->toBeTrue();
 });
 

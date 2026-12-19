@@ -23,7 +23,7 @@ class {{className}} implements Handler
         // private UserFactory $factory,
     ) {}
 
-    public function handle(HandlerInput|array $input): ?HandlerResult
+    public function handle(HandlerInput $input): ?HandlerResult
     {
         // Implement your business logic here:
         //

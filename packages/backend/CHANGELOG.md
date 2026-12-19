@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.23.0 (unreleased)
+
+### Added
+
+- **`Handlr\Handlers\NoInput`**, the input for a handler that needs none (logout, a
+  sweep, a cache flush). `$handler->handle(new NoInput())`.
+
+### Changed (breaking)
+
+- **A handler takes one shape: `HandlerInput`.** `Handler::handle()` is now
+  `handle(HandlerInput $input)`; it was `handle(array|HandlerInput $input)`. Calling a
+  handler with a raw array is a `TypeError` at the call site, where before it reached
+  the handler and a missing key surfaced later as `null`.
+- **`EventManager::dispatch()` takes a `HandlerInput`, and it's required.** It was
+  `dispatch(string $eventName, array|HandlerInput $input = [])`. An event is a
+  `HandlerInput` class that names its fields.
+- Existing handlers that declare `array|HandlerInput` still load (PHP lets an
+  implementation accept more than its interface), so nothing breaks until something
+  passes an array. Narrow them to `HandlerInput` when convenient.
+- The `make:handler` and `make:scaffold` stubs generate `handle(HandlerInput $input)`.
+
 ## 0.21.0
 
 ### Added

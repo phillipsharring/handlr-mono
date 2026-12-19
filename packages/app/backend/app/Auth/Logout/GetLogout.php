@@ -7,6 +7,7 @@ namespace App\Auth\Logout;
 use Handlr\Api\Presenter;
 use Handlr\Core\Request;
 use Handlr\Core\Response;
+use Handlr\Handlers\NoInput;
 use Handlr\Pipes\Pipe;
 
 class GetLogout implements Pipe
@@ -18,7 +19,7 @@ class GetLogout implements Pipe
 
     public function handle(Request $request, Response $response, array $args, callable $next): Response
     {
-        $this->handler->handle();
+        $this->handler->handle(new NoInput());
 
         return $response->withStatus(Response::HTTP_OK)
             ->withJson($this->presenter->success('Logged out.'));

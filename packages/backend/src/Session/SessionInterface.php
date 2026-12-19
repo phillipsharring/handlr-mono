@@ -61,7 +61,7 @@ namespace Handlr\Session;
  *         private HandlerResult $result
  *     ) {}
  *
- *     public function handle(array|HandlerInput $input): ?HandlerResult
+ *     public function handle(HandlerInput $input): ?HandlerResult
  *     {
  *         // ... validate credentials ...
  *

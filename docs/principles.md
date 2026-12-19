@@ -171,14 +171,25 @@ $this->checklists->findWhere([], [], [['created_at', 'DESC']]);
 ```
 
 The framework should still be easy to use: easy to read, and easy to predict. Quietly
-fixing your slip doesn't make it easier; it makes it harder to tell what happened. Default values are fine where a sensible default exists, and a real
-either/or is fine too: a handler takes a raw array *or* a typed input, because both
-really happen. What we leave out is the extra shape that exists only to cover for a slip. And with AI writing more and more of the code that calls these methods,
-exact types help: getting the shape right is something an AI is good at.
+fixing your slip doesn't make it easier; it makes it harder to tell what happened.
+Default values are fine where a sensible default exists, and so is a real either/or,
+where both shapes genuinely happen. What we leave out is the extra shape that exists
+only to cover for a slip. And with AI writing more and more of the code that calls these
+methods, exact types help: getting the shape right is something an AI is good at.
+
+A handler is the plainest case. It takes a `HandlerInput` and nothing else. A pipe builds
+one from the request, an event *is* one, and a handler with nothing to read gets
+`new NoInput()`. A raw array would be one more shape to check for, and the check would
+fail quietly: a missing key comes back as `null`, three calls later.
 
 ```php
-// A genuine either/or: an HTTP pipe passes a typed input, an event passes an array.
-public function handle(array|HandlerInput $input): ?HandlerResult
+public function handle(HandlerInput $input): ?HandlerResult
+
+// yes: the input class names every field
+$handler->handle(new DeletePermissionInput(['id' => $id]));
+
+// TypeError, right here, not a null somewhere else
+$handler->handle(['id' => $id]);
 ```
 
 If you know Postel's law, "be liberal in what you accept," this may look like the
