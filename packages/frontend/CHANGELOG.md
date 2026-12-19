@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.22.0
+
+### Changed (breaking)
+
+- **Importing the barrel does nothing by itself.** It was documented as side-effect
+  free, but importing `@phillipsharring/handlr-frontend` added listeners from the
+  pagination, table-sort, navigation, auth-state, modal, confirm-dialog, image-preview
+  and hooks modules, replaced `window.fetch` (CSRF), and requested `/api/auth/me`. Each
+  of those now waits for an init function: `initCsrf()`, `initNavigation()`,
+  `initAuthState()`, `initModal()`, `initConfirmDialog()`, `initImagePreview()`,
+  `initHooks()`, and `wirePagination()` / `wireTableSort()` (which `initPagination()` /
+  `initTableSort()` call for you). All are idempotent and exported from the barrel.
+  `./init` calls them all, CSRF first, so **an app that imports `./init` needs no
+  change.** An app that relied on the barrel alone calls the ones it needs.
+  `openGlobalModal()`, `HandlrConfirm.open()` and the `on*()` hooks wire what they need
+  on first use. A new test walks every module the barrel reaches and fails on any
+  import-time side effect (the shared `window.htmx` instance is the one allowed).
+- **`data-search-endpoint` has no `/api/series` default.** Without it, search uses the
+  target's own `hx-get` (minus its query string), and warns if there's none. **To
+  upgrade:** a search input that relied on the old default sets
+  `data-search-endpoint="/api/series"`.
+- **`data-sortable-key` defaults to `items`** (was `locations`). **To upgrade:** a
+  sortable that relied on the old default sets `data-sortable-key="locations"`.
+- **`data-refresh-click` is gone.** It was an older name for `data-refresh-target`.
+  **To upgrade:** rename it.
+
+### Added
+
+- **Attribute Reference** in the docs: every `data-*` attribute the runtime reads, in
+  one list.
+
 ## 0.21.0
 
 ### Added

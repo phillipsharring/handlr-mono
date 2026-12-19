@@ -32,7 +32,7 @@ function initSortable(container) {
     container.classList.remove('sortable-disabled');
 
     const endpoint = container.dataset.sortableEndpoint;
-    const key = container.dataset.sortableKey || 'locations';
+    const key = container.dataset.sortableKey || 'items';
     if (!endpoint) return;
 
     const sortable = new Sortable(container, {

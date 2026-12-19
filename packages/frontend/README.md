@@ -80,8 +80,9 @@ import {
 
 ### Side-effect initialization
 ```js
-// Registers CSRF interceptors, boosted-nav handlers, auth-state listeners,
-// form error handling, search, and sortable  - in the correct order.
+// Turns on the runtime: CSRF, boosted nav, auth state, form errors, search,
+// sorting, pagination, the modal, the confirm dialog and the lifecycle hooks,
+// in the right order. The barrel itself does nothing until you call something.
 import '@phillipsharring/handlr-frontend/init';
 ```
 

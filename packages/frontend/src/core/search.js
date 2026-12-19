@@ -3,6 +3,7 @@
 // ---------------------------
 // Debounced search: updates hx-get URL on target element and triggers refresh.
 // Usage: <input data-search-target="#some-htmx-element" data-search-endpoint="/api/foo" />
+// Without data-search-endpoint, the target's own hx-get (minus its query) is searched.
 // Fully self-registering — import for side effects only.
 
 import htmx from '../lib/htmx.js';
@@ -11,20 +12,37 @@ import { setUrlParam, mergeHxVals } from './navigation.js';
 
 const searchDebouncers = new WeakMap();
 
+// The target's original hx-get path, captured before the first search rewrites it.
+const searchBases = new WeakMap();
+
+function searchEndpointFor(input, target) {
+    if (input.dataset.searchEndpoint) return input.dataset.searchEndpoint;
+    if (!searchBases.has(target)) {
+        const hxGet = target.getAttribute('hx-get') || '';
+        searchBases.set(target, hxGet.split('?')[0]);
+    }
+    return searchBases.get(target);
+}
+
 document.addEventListener('input', (e) => {
     const input = e.target;
     if (!(input instanceof HTMLInputElement)) return;
     if (!input.dataset.searchTarget) return;
 
     const targetSelector = input.dataset.searchTarget;
-    const baseEndpoint = input.dataset.searchEndpoint || '/api/series';
 
     // Get or create debouncer for this input
     let debouncedSearch = searchDebouncers.get(input);
     if (!debouncedSearch) {
-        debouncedSearch = debounce((inp, sel, endpoint) => {
+        debouncedSearch = debounce((inp, sel) => {
             const target = document.querySelector(sel);
             if (!(target instanceof HTMLElement)) return;
+
+            const endpoint = searchEndpointFor(inp, target);
+            if (!endpoint) {
+                console.warn('[handlr] data-search-target needs data-search-endpoint, or an hx-get on the target.', inp);
+                return;
+            }
 
             const rawValue = inp.value.trim();
             const scrubbed = scrubSearchInput(rawValue);
@@ -59,7 +77,7 @@ document.addEventListener('input', (e) => {
         searchDebouncers.set(input, debouncedSearch);
     }
 
-    debouncedSearch(input, targetSelector, baseEndpoint);
+    debouncedSearch(input, targetSelector);
 });
 
 // Remove search loading state after swap completes

@@ -210,7 +210,7 @@ document.body.addEventListener('htmx:afterSwap', (e) => {
 // If an HTMX request is triggered from inside the global modal and succeeds,
 // automatically dismiss the modal.
 //
-// Example: POST /api/series from the "Create series" modal should close the modal on success.
+// Example: POST /api/checklists from a "New checklist" modal should close the modal on success.
 document.body.addEventListener('htmx:afterRequest', (e) => {
     // Clear the tracked submitting form
     currentSubmittingForm = null;
@@ -273,8 +273,7 @@ document.body.addEventListener('htmx:afterRequest', (e) => {
         // Both are read from the form first, then from the triggering element.
 
         const refreshSelector = form?.getAttribute('data-refresh-target')
-            || elt.getAttribute('data-refresh-target')
-            || elt.getAttribute('data-refresh-click');
+            || elt.getAttribute('data-refresh-target');
         if (refreshSelector) {
             const refreshEl = document.querySelector(refreshSelector);
             if (refreshEl instanceof HTMLElement && typeof htmx?.trigger === 'function') {

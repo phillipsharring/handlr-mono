@@ -87,6 +87,7 @@ export const HandlrConfirm = {
      * Returns a Promise<boolean> (true = confirmed, false = canceled).
      */
     open({ message, subtext = '', cancelText = 'Cancel', confirmText = 'Confirm', checkboxLabel = '', onConfirm } = {}) {
+        wireConfirmButtons();
         const content = document.getElementById('global-modal-content');
         const title = document.getElementById('global-modal-title');
         if (!content) return Promise.resolve(false);
@@ -321,137 +322,156 @@ async function runProgressLoop({
 //   data-confirm-event="series:retire-confirmed"
 //   data-confirm-progress-url="/api/admin/generate-images/count?type=series"
 // >
-document.addEventListener('click', async (e) => {
-    const trigger = e.target.closest('[data-confirm]');
-    if (!(trigger instanceof HTMLElement)) return;
+let confirmTriggersWired = false;
+let confirmButtonsWired = false;
 
-    let message = trigger.getAttribute('data-confirm-message') || '';
-    const subtext = trigger.getAttribute('data-confirm-subtext') || '';
-    const confirmText = trigger.getAttribute('data-confirm-confirm-text') || 'Confirm';
-    const cancelText = trigger.getAttribute('data-confirm-cancel-text') || 'Cancel';
-    const eventName = trigger.getAttribute('data-confirm-event') || '';
-    const payload = getConfirmPayload(trigger);
-    const requestMethod = trigger.getAttribute('data-confirm-request-method') || '';
-    const requestUrl = trigger.getAttribute('data-confirm-request-url') || '';
-    const refreshTarget = trigger.getAttribute('data-confirm-refresh-target') || '';
-    const progressUrl = trigger.getAttribute('data-confirm-progress-url') || '';
-    const checkboxLabel = trigger.getAttribute('data-confirm-checkbox-label') || '';
-    const checkboxKey = trigger.getAttribute('data-confirm-checkbox-key') || '';
-    const spinner = trigger.getAttribute('data-confirm-spinner') || '';
-    const progressLabel = trigger.getAttribute('data-confirm-progress-label') || 'Processing...';
-    const progressItemLabel = trigger.getAttribute('data-confirm-progress-item-label') || 'processed';
+/**
+ * Open a confirm dialog for any `data-confirm` trigger. Idempotent. Called by
+ * `./init`.
+ */
+export function initConfirmDialog() {
+    if (confirmTriggersWired) return;
+    confirmTriggersWired = true;
+    wireConfirmButtons();
 
-    let progressTotal = 0;
-    let preCheckForce = false;
+    document.addEventListener('click', async (e) => {
+        const trigger = e.target.closest('[data-confirm]');
+        if (!(trigger instanceof HTMLElement)) return;
 
-    // Phase 1: Pre-fetch count for progress mode
-    if (progressUrl) {
-        trigger.disabled = true;
-        const result = await fetchPendingCount(progressUrl);
-        trigger.disabled = false;
+        let message = trigger.getAttribute('data-confirm-message') || '';
+        const subtext = trigger.getAttribute('data-confirm-subtext') || '';
+        const confirmText = trigger.getAttribute('data-confirm-confirm-text') || 'Confirm';
+        const cancelText = trigger.getAttribute('data-confirm-cancel-text') || 'Cancel';
+        const eventName = trigger.getAttribute('data-confirm-event') || '';
+        const payload = getConfirmPayload(trigger);
+        const requestMethod = trigger.getAttribute('data-confirm-request-method') || '';
+        const requestUrl = trigger.getAttribute('data-confirm-request-url') || '';
+        const refreshTarget = trigger.getAttribute('data-confirm-refresh-target') || '';
+        const progressUrl = trigger.getAttribute('data-confirm-progress-url') || '';
+        const checkboxLabel = trigger.getAttribute('data-confirm-checkbox-label') || '';
+        const checkboxKey = trigger.getAttribute('data-confirm-checkbox-key') || '';
+        const spinner = trigger.getAttribute('data-confirm-spinner') || '';
+        const progressLabel = trigger.getAttribute('data-confirm-progress-label') || 'Processing...';
+        const progressItemLabel = trigger.getAttribute('data-confirm-progress-item-label') || 'processed';
 
-        if (result === null) {
-            HandlrToast?.show?.({ message: 'Could not fetch count.', status: 'error' });
-            return;
-        }
+        let progressTotal = 0;
+        let preCheckForce = false;
 
-        const { count, total } = result;
+        // Phase 1: Pre-fetch count for progress mode
+        if (progressUrl) {
+            trigger.disabled = true;
+            const result = await fetchPendingCount(progressUrl);
+            trigger.disabled = false;
 
-        if (count === 0) {
-            // Nothing missing — but if a force checkbox is offered and items exist,
-            // show the dialog with the checkbox pre-checked so the user can regenerate.
-            if (checkboxLabel && total > 0) {
-                progressTotal = total;
-                preCheckForce = true;
+            if (result === null) {
+                HandlrToast?.show?.({ message: 'Could not fetch count.', status: 'error' });
+                return;
+            }
+
+            const { count, total } = result;
+
+            if (count === 0) {
+                // Nothing missing — but if a force checkbox is offered and items exist,
+                // show the dialog with the checkbox pre-checked so the user can regenerate.
+                if (checkboxLabel && total > 0) {
+                    progressTotal = total;
+                    preCheckForce = true;
+                } else {
+                    HandlrToast?.show?.({ message: 'Nothing to generate — all images already exist.', status: 'info' });
+                    return;
+                }
             } else {
-                HandlrToast?.show?.({ message: 'Nothing to generate — all images already exist.', status: 'info' });
-                return;
+                progressTotal = count;
             }
-        } else {
-            progressTotal = count;
+
+            message = message.replace('{count}', String(progressTotal));
         }
 
-        message = message.replace('{count}', String(progressTotal));
-    }
-
-    HandlrConfirm.open({
-        message,
-        subtext,
-        confirmText,
-        cancelText,
-        checkboxLabel,
-        onConfirm: async () => {
-            // Read actual checkbox state — preCheckForce only affects the visual default
-            const checkbox = document.querySelector('#global-modal [data-confirm-checkbox]');
-            const checked = checkbox instanceof HTMLInputElement && checkbox.checked;
-            if (checked && checkboxKey) {
-                payload[checkboxKey] = true;
-            }
-
-            // If all images existed (preCheckForce) but user unchecked — nothing to do
-            if (preCheckForce && !checked) {
-                HandlrToast?.show?.({ message: 'Nothing to generate — all images already exist.', status: 'info' });
-                return;
-            }
-
-            if (progressTotal > 0 && requestMethod && requestUrl) {
-                let total = progressTotal;
-
-                // If force was manually checked, re-fetch count including records with images
-                // (when preCheckForce, progressTotal is already the full count)
-                if (checked && !preCheckForce && progressUrl) {
-                    const sep = progressUrl.includes('?') ? '&' : '?';
-                    const forceResult = await fetchPendingCount(progressUrl + sep + 'force=1');
-                    if (forceResult !== null && forceResult.count > 0) {
-                        total = forceResult.count;
-                    }
+        HandlrConfirm.open({
+            message,
+            subtext,
+            confirmText,
+            cancelText,
+            checkboxLabel,
+            onConfirm: async () => {
+                // Read actual checkbox state — preCheckForce only affects the visual default
+                const checkbox = document.querySelector('#global-modal [data-confirm-checkbox]');
+                const checked = checkbox instanceof HTMLInputElement && checkbox.checked;
+                if (checked && checkboxKey) {
+                    payload[checkboxKey] = true;
                 }
 
-                await runProgressLoop({
-                    method: requestMethod,
-                    url: requestUrl,
-                    payload,
-                    refreshTarget,
-                    trigger,
-                    eventName,
-                    total,
-                    progressLabel,
-                    progressItemLabel,
-                });
-            } else if (requestMethod && requestUrl) {
-                await runConfirmRequest({
-                    method: requestMethod,
-                    url: requestUrl,
-                    payload,
-                    refreshTarget,
-                    trigger,
-                    eventName,
-                    spinner,
-                });
-            } else if (eventName) {
-                notifyAfterAction({ trigger, payload, eventName });
-            }
-        },
+                // If all images existed (preCheckForce) but user unchecked — nothing to do
+                if (preCheckForce && !checked) {
+                    HandlrToast?.show?.({ message: 'Nothing to generate — all images already exist.', status: 'info' });
+                    return;
+                }
+
+                if (progressTotal > 0 && requestMethod && requestUrl) {
+                    let total = progressTotal;
+
+                    // If force was manually checked, re-fetch count including records with images
+                    // (when preCheckForce, progressTotal is already the full count)
+                    if (checked && !preCheckForce && progressUrl) {
+                        const sep = progressUrl.includes('?') ? '&' : '?';
+                        const forceResult = await fetchPendingCount(progressUrl + sep + 'force=1');
+                        if (forceResult !== null && forceResult.count > 0) {
+                            total = forceResult.count;
+                        }
+                    }
+
+                    await runProgressLoop({
+                        method: requestMethod,
+                        url: requestUrl,
+                        payload,
+                        refreshTarget,
+                        trigger,
+                        eventName,
+                        total,
+                        progressLabel,
+                        progressItemLabel,
+                    });
+                } else if (requestMethod && requestUrl) {
+                    await runConfirmRequest({
+                        method: requestMethod,
+                        url: requestUrl,
+                        payload,
+                        refreshTarget,
+                        trigger,
+                        eventName,
+                        spinner,
+                    });
+                } else if (eventName) {
+                    notifyAfterAction({ trigger, payload, eventName });
+                }
+            },
+        });
+
+        // Visually pre-check the force checkbox when all images already exist
+        if (preCheckForce) {
+            const checkbox = document.querySelector('#global-modal [data-confirm-checkbox]');
+            if (checkbox instanceof HTMLInputElement) checkbox.checked = true;
+        }
+
     });
+}
 
-    // Visually pre-check the force checkbox when all images already exist
-    if (preCheckForce) {
-        const checkbox = document.querySelector('#global-modal [data-confirm-checkbox]');
-        if (checkbox instanceof HTMLInputElement) checkbox.checked = true;
-    }
+/** The dialog's own OK / Cancel buttons. HandlrConfirm.open() wires them on first use. */
+function wireConfirmButtons() {
+    if (confirmButtonsWired) return;
+    confirmButtonsWired = true;
 
-});
-
-// Confirm buttons
-document.addEventListener('click', (e) => {
-    if (!confirmState) {
-        return;
-    }
-    if (e.target.closest('[data-confirm-cancel]')) {
-        closeGlobalModal();
-        return;
-    }
-    if (e.target.closest('[data-confirm-ok]')) {
-        runConfirmAction();
-    }
-});
+    // Confirm buttons
+    document.addEventListener('click', (e) => {
+        if (!confirmState) {
+            return;
+        }
+        if (e.target.closest('[data-confirm-cancel]')) {
+            closeGlobalModal();
+            return;
+        }
+        if (e.target.closest('[data-confirm-ok]')) {
+            runConfirmAction();
+        }
+    });
+}

@@ -84,32 +84,43 @@ export function getUrlParamInt(key, fallback = 1) {
 }
 
 // ---------------------------
-// Self-registered lifecycle handlers
+// Lifecycle handlers (wired by initNavigation)
 // ---------------------------
 
-document.addEventListener('DOMContentLoaded', () => {
-    setActiveNav();
-});
+let navigationWired = false;
 
-document.body.addEventListener('htmx:afterSwap', (e) => {
-    // Always update nav (nav elements are outside #app, so they persist across swaps)
-    setActiveNav();
-});
+/**
+ * Keep nav highlighting in step with the URL: on load, after swaps, on history
+ * pushes and on back/forward. Idempotent. Called by `./init`.
+ */
+export function initNavigation() {
+    if (navigationWired) return;
+    navigationWired = true;
 
-// Update nav highlighting after HTMX pushes a new URL to history.
-// Use e.detail.path since window.location may not be updated yet.
-document.body.addEventListener('htmx:pushedIntoHistory', (e) => {
-    const newPath = e.detail?.path;
-    setActiveNav(newPath);
-});
-
-// Also try afterSettle as a fallback (with microtask delay to ensure URL is updated)
-document.body.addEventListener('htmx:afterSettle', (e) => {
-    queueMicrotask(() => {
+    document.addEventListener('DOMContentLoaded', () => {
         setActiveNav();
     });
-});
 
-window.addEventListener('popstate', () => {
-    setActiveNav();
-});
+    document.body.addEventListener('htmx:afterSwap', (e) => {
+        // Always update nav (nav elements are outside #app, so they persist across swaps)
+        setActiveNav();
+    });
+
+    // Update nav highlighting after HTMX pushes a new URL to history.
+    // Use e.detail.path since window.location may not be updated yet.
+    document.body.addEventListener('htmx:pushedIntoHistory', (e) => {
+        const newPath = e.detail?.path;
+        setActiveNav(newPath);
+    });
+
+    // Also try afterSettle as a fallback (with microtask delay to ensure URL is updated)
+    document.body.addEventListener('htmx:afterSettle', (e) => {
+        queueMicrotask(() => {
+            setActiveNav();
+        });
+    });
+
+    window.addEventListener('popstate', () => {
+        setActiveNav();
+    });
+}

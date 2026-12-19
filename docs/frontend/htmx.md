@@ -101,13 +101,17 @@ becomes a toast instead.
 After a successful mutation, common follow-ups — all attribute-driven:
 
 - **Redirect**: `data-on-success="redirect"` (uses `meta.redirect` or `data-redirect-url`).
-- **Refresh a list**: give the list `hx-trigger="load, refresh"` and, on the form,
-  `data-refresh-target="#the-list"` — the runtime fires `refresh` on it after a 2xx.
-- **Fire an event**: `data-refresh-event="checklist:changed"` dispatches a
+- **Refresh a list** (modal forms): give the list `hx-trigger="load, refresh"` and, on
+  the form, `data-refresh-target="#the-list"`. The runtime fires `refresh` on it after a
+  2xx.
+- **Fire an event** (modal forms): `data-refresh-event="checklist:changed"` dispatches a
   `CustomEvent` on `document.body` that other elements can listen for.
 
-Inside a modal, a successful submit auto-closes the modal and honors these same refresh
-hooks — see [Modals & Toasts](./ui).
+The two refresh hooks only run for requests made from inside the global modal: a
+successful submit there closes the modal, then refreshes. Outside a modal, use
+`data-on-success="action:name"` and refresh in the action. See
+[Modals & Toasts](./ui), and the [Attribute Reference](./attributes) for every
+attribute in one list.
 
 ## Common `hx-*` recipes
 

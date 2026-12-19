@@ -39,7 +39,7 @@ The values behind the design (full page: https://handlr.dev/principles):
 ## Entry points
 
 - [src/index.js](src/index.js): the barrel — re-exports only, zero side effects.
-- [src/init.js](src/init.js): batteries — imports the self-registering modules for side effects, then calls `initActions()`, `initFormResponses()`, `initAuthFlows()`.
+- [src/init.js](src/init.js): batteries. Calls every `init*()` (CSRF first), imports boosted-nav, forms, search and sortable for their listeners, then turns on the declarative layer.
 
 ## Declarative behavior layer (ADR 0003)
 

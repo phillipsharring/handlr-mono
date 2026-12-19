@@ -33,6 +33,7 @@ export function isGlobalModalOpen() {
 }
 
 export function openGlobalModal(options = {}) {
+    initModal();
     const modal = getGlobalModal();
     if (!modal) return;
     lastFocusBeforeModal = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -103,25 +104,37 @@ export function closeGlobalModal() {
 // ---------------------------
 
 // Close modal on overlay click / close button click (anything with data-modal-close)
-document.addEventListener('click', (e) => {
-    const closeBtn = e.target.closest('[data-modal-close]');
-    if (!closeBtn) return;
 
-    // In takeover mode, only explicit close buttons work (not backdrop clicks)
-    const modal = getGlobalModal();
-    if (modal?.classList.contains('modal-takeover')) {
-        // Check if this is the backdrop overlay (not an explicit close button)
-        if (closeBtn.classList.contains('absolute') && closeBtn.classList.contains('inset-0')) {
-            return; // Ignore backdrop clicks in takeover mode
+let modalWired = false;
+
+/**
+ * Close the global modal on `data-modal-close` clicks and on Escape. Idempotent.
+ * openGlobalModal() wires it on first use, and `./init` calls it too.
+ */
+export function initModal() {
+    if (modalWired) return;
+    modalWired = true;
+
+    document.addEventListener('click', (e) => {
+        const closeBtn = e.target.closest('[data-modal-close]');
+        if (!closeBtn) return;
+
+        // In takeover mode, only explicit close buttons work (not backdrop clicks)
+        const modal = getGlobalModal();
+        if (modal?.classList.contains('modal-takeover')) {
+            // Check if this is the backdrop overlay (not an explicit close button)
+            if (closeBtn.classList.contains('absolute') && closeBtn.classList.contains('inset-0')) {
+                return; // Ignore backdrop clicks in takeover mode
+            }
         }
-    }
 
-    closeGlobalModal();
-});
+        closeGlobalModal();
+    });
 
-// Close modal on Escape
-document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    if (!isGlobalModalOpen()) return;
-    closeGlobalModal();
-});
+    // Close modal on Escape
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        if (!isGlobalModalOpen()) return;
+        closeGlobalModal();
+    });
+}

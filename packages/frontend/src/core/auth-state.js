@@ -3,7 +3,7 @@
 // ---------------------------
 // Manages authentication state visibility, auth-gated widget triggering,
 // admin permission checks, login modal, and 401 / 403 interception.
-// Fully self-registering — import for side effects only.
+// Nothing happens on import. initAuthState() wires it; `./init` calls that.
 
 import htmx from '../lib/htmx.js';
 import { checkAuth, getAuthData, refreshAuthData } from '../auth.js';
@@ -123,9 +123,6 @@ function applyPermissionGating() {
     });
 }
 
-// Initial auth check + apply (pass full data for username).
-getAuthData().then(applyAuthState);
-
 // ---------------------------
 // Admin permission checks
 // ---------------------------
@@ -203,70 +200,85 @@ function showLoginModal() {
 }
 
 // Catch 401/403 responses before swap
-document.body.addEventListener('htmx:beforeSwap', (e) => {
-    const xhr = e.detail?.xhr;
-    if (xhr?.status === 401) {
-        e.detail.shouldSwap = false;
-        showLoginModal();
-    } else if (xhr?.status === 403) {
-        e.detail.shouldSwap = false;
-        const error = readError(xhr);
 
-        // A body without a code comes from an older backend; its 403s were
-        // CSRF failures, so treat it like one.
-        if (!error?.code || error.code === ErrorCode.CSRF_TOKEN_MISMATCH) {
-            // The response carries a fresh token (captured by the
-            // htmx:afterRequest hook in csrf.js), so retrying will work.
-            HandlrToast.show({ message: 'Session expired, please try again.', status: 'warning' });
-        } else {
-            // Not allowed (a policy or a missing permission): retrying won't help.
-            HandlrToast.show({
-                message: error.message || "You don't have permission to do that.",
-                status: 'error',
-            });
+let authStateWired = false;
+
+/**
+ * Wire the auth-gated UI: reveal elements once auth resolves, gate admin areas,
+ * intercept 401/403, and resync on `auth-refresh`. Idempotent. Called by `./init`.
+ */
+export function initAuthState() {
+    if (authStateWired) return;
+    authStateWired = true;
+
+    // Initial auth check + apply (pass full data for username).
+    getAuthData().then(applyAuthState);
+
+    document.body.addEventListener('htmx:beforeSwap', (e) => {
+        const xhr = e.detail?.xhr;
+        if (xhr?.status === 401) {
+            e.detail.shouldSwap = false;
+            showLoginModal();
+        } else if (xhr?.status === 403) {
+            e.detail.shouldSwap = false;
+            const error = readError(xhr);
+
+            // A body without a code comes from an older backend; its 403s were
+            // CSRF failures, so treat it like one.
+            if (!error?.code || error.code === ErrorCode.CSRF_TOKEN_MISMATCH) {
+                // The response carries a fresh token (captured by the
+                // htmx:afterRequest hook in csrf.js), so retrying will work.
+                HandlrToast.show({ message: 'Session expired, please try again.', status: 'warning' });
+            } else {
+                // Not allowed (a policy or a missing permission): retrying won't help.
+                HandlrToast.show({
+                    message: error.message || "You don't have permission to do that.",
+                    status: 'error',
+                });
+            }
         }
-    }
-}, true); // Use capture to run before other beforeSwap handlers
+    }, true); // Use capture to run before other beforeSwap handlers
 
-// ---------------------------
-// Self-registered lifecycle handlers
-// ---------------------------
+    // ---------------------------
+    // Lifecycle handlers
+    // ---------------------------
 
-// Check admin permissions on full page load.
-document.addEventListener('DOMContentLoaded', () => {
-    const app = document.getElementById('app');
-    if (app) checkAdminPermissions(app);
-});
-
-// On #app swap: refresh header widgets + re-check admin permissions.
-document.body.addEventListener('htmx:afterSwap', (e) => {
-    const target = e.detail?.target;
-
-    if (target && target.id === 'app') {
-        checkAuth().then(auth => { if (auth) refreshHeaderWidgets(); });
-        // outerHTML swap detaches the old target — grab the live element from DOM
+    // Check admin permissions on full page load.
+    document.addEventListener('DOMContentLoaded', () => {
         const app = document.getElementById('app');
         if (app) checkAdminPermissions(app);
-    }
-});
+    });
 
-// Fire auth-load AFTER settle, not after swap.
-// HTMX lifecycle: beforeSwap → DOM swap → afterSwap → settle (processes hx-trigger
-// etc. on new elements) → afterSettle. Firing auth-load in afterSwap meant the
-// custom event fired before HTMX had wired up hx-trigger="auth-load" on the new
-// elements — so nothing was listening yet.
-document.body.addEventListener('htmx:afterSettle', (e) => {
-    const target = e.detail?.target;
+    // On #app swap: refresh header widgets + re-check admin permissions.
+    document.body.addEventListener('htmx:afterSwap', (e) => {
+        const target = e.detail?.target;
 
-    // Skip widget responses — otherwise the first widget's afterSettle would
-    // re-trigger auth-load on sibling widgets that haven't loaded yet.
-    if (!target?.closest('[data-requires-auth]')) {
-        getAuthData().then(applyAuthState);
-    }
-});
+        if (target && target.id === 'app') {
+            checkAuth().then(auth => { if (auth) refreshHeaderWidgets(); });
+            // outerHTML swap detaches the old target — grab the live element from DOM
+            const app = document.getElementById('app');
+            if (app) checkAdminPermissions(app);
+        }
+    });
 
-// Re-fetch /api/auth/me and re-apply auth state (updates header username, etc.).
-// Any code can fire this: document.body.dispatchEvent(new CustomEvent('auth-refresh'))
-document.body.addEventListener('auth-refresh', () => {
-    refreshAuthData().then(applyAuthState);
-});
+    // Fire auth-load AFTER settle, not after swap.
+    // HTMX lifecycle: beforeSwap → DOM swap → afterSwap → settle (processes hx-trigger
+    // etc. on new elements) → afterSettle. Firing auth-load in afterSwap meant the
+    // custom event fired before HTMX had wired up hx-trigger="auth-load" on the new
+    // elements — so nothing was listening yet.
+    document.body.addEventListener('htmx:afterSettle', (e) => {
+        const target = e.detail?.target;
+
+        // Skip widget responses — otherwise the first widget's afterSettle would
+        // re-trigger auth-load on sibling widgets that haven't loaded yet.
+        if (!target?.closest('[data-requires-auth]')) {
+            getAuthData().then(applyAuthState);
+        }
+    });
+
+    // Re-fetch /api/auth/me and re-apply auth state (updates header username, etc.).
+    // Any code can fire this: document.body.dispatchEvent(new CustomEvent('auth-refresh'))
+    document.body.addEventListener('auth-refresh', () => {
+        refreshAuthData().then(applyAuthState);
+    });
+}

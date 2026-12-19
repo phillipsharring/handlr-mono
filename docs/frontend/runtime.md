@@ -15,11 +15,32 @@ import { openFormModal, HandlrToast, onAfterSwap } from '@phillipsharring/handlr
 import '@phillipsharring/handlr-frontend/init';
 ```
 
-`./init` wires: CSRF (fetch + HTMX header injection), boosted-nav handling,
-auth-state, form errors, search, sortable, the lifecycle hooks, and the declarative
-layer (`initActions()`, `initFormResponses()`, `initAuthFlows()`). Everything it turns
-on is **also** usable à la carte from the barrel — new capability means a named export
-or an explicit `initX()`, never a module that self-registers when imported from `.`.
+`./init` wires: CSRF (fetch + HTMX header injection), boosted-nav handling, nav
+highlighting, pagination and table-sort listeners, the modal, the confirm dialog, image
+preview, auth-state, form errors, search, sortable, the lifecycle hooks, and the
+declarative layer. Everything it turns on is **also** usable à la carte from the
+barrel: new capability means a named export or an explicit `initX()`, never a module
+that does something just because it was imported. A test walks every module the barrel
+reaches and fails if one does.
+
+Without `./init`, wire only what you use. Each of these is idempotent, so calling one
+twice (or calling it and importing `./init`) is harmless:
+
+| Function | Turns on |
+|---|---|
+| `initCsrf()` | the CSRF header on `/api/` fetches and HTMX requests. Call it first |
+| `initNavigation()` | `data-nav` / `data-nav-section` / `data-subnav` highlighting |
+| `initPagination(root)` | pagination: reads the page from the URL into `root`'s sources, and wires the prev/next/goto listeners on first call |
+| `initTableSort(root)` | table sorting, the same way |
+| `initModal()` | `data-modal-close` and Escape. `openGlobalModal()` calls it for you |
+| `initConfirmDialog()` | declarative `data-confirm` triggers. `HandlrConfirm.open()` wires its own buttons |
+| `initImagePreview()` | `data-image-preview` |
+| `initAuthState()` | the auth check and the auth-gated UI, plus 401/403 handling |
+| `initHooks()` | the lifecycle hooks. Each `on*()` call wires it for you |
+| `initActions()`, `initFormResponses()`, `initAuthFlows()` | the declarative layer |
+
+Boosted navigation, form errors, search and drag-and-drop sorting have no à la carte
+switch yet; they come with `./init`.
 
 A typical app entry:
 

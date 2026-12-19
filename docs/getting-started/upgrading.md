@@ -27,6 +27,47 @@ you're moving to.
 
 The searches below use `rg` (ripgrep), run from the app's root. `grep -rn` works too.
 
+## 0.22
+
+Frontend only. If the app imports `@phillipsharring/handlr-frontend/init`, most of this
+is already handled; the attribute changes still need a look.
+
+### Required
+
+**Leftover defaults are gone.** Two attributes had defaults that came from one app:
+
+```bash
+rg -n 'data-search-target' frontend
+rg -n 'data-sortable' frontend
+```
+
+- A `data-search-target` input with no `data-search-endpoint` used to search
+  `/api/series`. Now it searches the target's own `hx-get`. Add
+  `data-search-endpoint="/api/series"` where that's what it meant.
+- A `data-sortable` container with no `data-sortable-key` used to send
+  `{"locations": [...]}`. Now it sends `{"items": [...]}`. Add
+  `data-sortable-key="locations"`, or change the backend to read `items`.
+
+**`data-refresh-click` is gone.** Rename it to `data-refresh-target`.
+
+```bash
+rg -n 'data-refresh-click' frontend
+```
+
+### Check
+
+**Does the app import `./init`?**
+
+```bash
+rg -n "handlr-frontend/init" frontend/src
+```
+
+If it does (the skeleton does), nothing else changes. If it only imports from the
+barrel, the barrel no longer wires anything when imported: no CSRF header, no auth
+check, no modal close buttons, no nav highlighting. Import `./init`, or call the init
+functions it needs, `initCsrf()` first (see
+[Runtime](/frontend/runtime#the-two-entry-points)).
+
 ## 0.21
 
 The biggest release so far: names got clearer, errors got a code, and debug output got

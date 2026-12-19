@@ -2,8 +2,11 @@
 // Handlr Framework — barrel export
 // ---------------------------
 // Public API for apps to import from '@phillipsharring/handlr-frontend'.
-// Side-effect modules (csrf, boosted-nav, auth-state, forms, search, sortable)
-// are NOT imported here — use '@phillipsharring/handlr-frontend/init' for those.
+// Importing this does nothing by itself: no listeners, no patched globals.
+// '@phillipsharring/handlr-frontend/init' turns the runtime on; the init*()
+// functions exported here wire one piece at a time. (The one exception is the
+// shared HTMX instance, which lib/htmx.js puts on window.htmx.)
+// tests/barrel-side-effects.test.mjs keeps it that way.
 
 // Auth
 export { checkAuth, getAuthData, refreshAuthData } from './auth.js';
@@ -12,11 +15,11 @@ export { checkAuth, getAuthData, refreshAuthData } from './auth.js';
 export { apiFetch } from './fetch-client.js';
 
 // Core — pagination & table sort (init functions)
-export { initPagination } from './core/pagination.js';
-export { initTableSort } from './core/table-sort.js';
+export { initPagination, wirePagination } from './core/pagination.js';
+export { initTableSort, wireTableSort } from './core/table-sort.js';
 
 // Core — auth-state (configurable)
-export { registerAdminPermissionPrefixes, setAdminDeniedRedirect } from './core/auth-state.js';
+export { registerAdminPermissionPrefixes, setAdminDeniedRedirect, initAuthState } from './core/auth-state.js';
 
 // Core — navigation utilities
 export {
@@ -26,13 +29,14 @@ export {
     getUrlParam,
     getUrlParamInt,
     mergeHxVals,
+    initNavigation,
 } from './core/navigation.js';
 
 // Core: error codes (the `code` on every error response)
 export { ErrorCode, readError } from './core/error-codes.js';
 
 // Core — CSRF token access
-export { getCsrfToken, setCsrfToken } from './core/csrf.js';
+export { getCsrfToken, setCsrfToken, initCsrf } from './core/csrf.js';
 
 // UI — toast
 export {
@@ -53,13 +57,15 @@ export {
     isGlobalModalOpen,
     openGlobalModal,
     closeGlobalModal,
+    initModal,
 } from './ui/modal.js';
 
 // UI — modal form
 export { openFormModal } from './ui/modal-form.js';
 
 // UI — confirm dialog
-export { HandlrConfirm } from './ui/confirm-dialog.js';
+export { HandlrConfirm, initConfirmDialog } from './ui/confirm-dialog.js';
+export { initImagePreview } from './ui/image-preview.js';
 
 // UI — click burst
 export { createBurst, attachClickBurst, initClickBurst } from './ui/click-burst.js';
@@ -76,7 +82,7 @@ export { getRouteParams } from './helpers/route-params.js';
 export { debounce, scrubSearchInput } from './helpers/debounce.js';
 
 // Lifecycle hooks
-export { onAfterSwap, onAfterSettle, onPageLoad, onHistoryRestore } from './hooks.js';
+export { onAfterSwap, onAfterSettle, onPageLoad, onHistoryRestore, initHooks } from './hooks.js';
 
 // Declarative behavior layer (ADR 0003)
 // Delegation primitives + escape hatches

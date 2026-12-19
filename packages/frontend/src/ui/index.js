@@ -29,9 +29,5 @@ export {
 
 export { createTypeahead } from './typeahead.js';
 
-// Side-effect modules (register event listeners / globals)
-import './modal-form.js';
-import './confirm-dialog.js';
-import './image-preview.js';
-import './typeahead.js';
+export { initImagePreview } from './image-preview.js';
 
