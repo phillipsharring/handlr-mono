@@ -96,6 +96,7 @@ export default defineConfig({
           { text: 'Modals & Toasts', link: '/frontend/ui' },
           { text: 'CSRF', link: '/frontend/csrf' },
           { text: 'Auth State', link: '/frontend/auth-state' },
+          { text: 'Attribute Reference', link: '/frontend/attributes' },
         ],
       },
       {

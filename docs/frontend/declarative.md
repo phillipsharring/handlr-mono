@@ -22,7 +22,7 @@ onEvent('input', '[data-live]', (el, event) => { … });
 onHtmx('htmx:afterRequest', 'form', (el, event) => { … });
 ```
 
-## Named actions — `data-action`
+## Named actions: `data-action`
 
 Register a handler under a name; run it from markup with `data-action="name"`:
 
@@ -49,7 +49,7 @@ and ships two built-ins:
 <button data-action="copy" data-copy="ABC-123">Copy code</button>
 ```
 
-## Form responses — `data-on-success` / `data-on-error`
+## Form responses: `data-on-success` / `data-on-error`
 
 HTMX makes the request; these attributes decide the UI *after* it, on the requesting
 element. Each takes a single verb (`verb` or `verb:arg`):

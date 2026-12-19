@@ -36,7 +36,7 @@ handlr-module-widgets/
 ## Two halves, matching versions
 
 A dual-published module is one version number across two registries. The
-[`module:install`](/backend/cli#installing-a-module-module-install) command installs
+[`module:install`](/backend/cli#installing-a-module) command installs
 both halves at the matching version:
 
 ```bash

@@ -20,7 +20,7 @@ Each script locates your app (via the bootstrap path helpers + Composer autoload
 reads the same [service-provider registry](./service-providers) the web app does — so
 migrations and seeders from every provider are visible.
 
-## Makers — `composer run make:*`
+## Makers: `composer run make:*`
 
 The skeleton exposes these generators. Each emits one or more files from a stub and
 refuses to overwrite an existing file unless the maker allows it. Extra arguments after

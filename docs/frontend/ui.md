@@ -19,7 +19,7 @@ dispatches a `modal:closed` event. It closes on `Escape` and on a backdrop click
 You rarely open it empty — the two helpers below cover the common cases. HTMX can also
 open it: a swap into `#global-modal-content` opens the modal automatically.
 
-## Modal forms — `openFormModal`
+## Modal forms: `openFormModal`
 
 Render a `<template>` into the modal as a working form:
 
@@ -54,7 +54,7 @@ The template is compiled through Handlebars first, so partials like the
 closes it and fires any `data-refresh-target` / `data-refresh-event` you set (or honors
 a `meta.redirect`).
 
-## Confirm dialog — `HandlrConfirm`
+## Confirm dialog: `HandlrConfirm`
 
 For destructive actions, confirm first. Programmatic:
 
@@ -93,7 +93,7 @@ Non-`confirm*` `data-*` keys on the trigger become the request payload.
 > form when the trigger already knows the request; use `HandlrConfirm.open()` when you
 > need to await the decision in code.
 
-## Toasts — `HandlrToast`
+## Toasts: `HandlrToast`
 
 ```js
 import { HandlrToast } from '@phillipsharring/handlr-frontend';

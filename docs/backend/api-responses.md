@@ -126,7 +126,7 @@ Why two error builders? Because the frontend shows them differently.
 `validationError()` carries an `errors` map keyed by field (`{"email": ["The email
 field is required."]}`), and the frontend puts each message next to its form field.
 `error()` carries one `message`, which the frontend shows as a toast. A form that
-failed its rules needs the first; everything else uses the second. See [HTMX Patterns](/frontend/htmx#form-errors).
+failed its rules needs the first; everything else uses the second. See [HTMX Patterns](/frontend/htmx#inline-form-errors).
 
 ## Error codes
 

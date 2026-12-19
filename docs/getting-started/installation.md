@@ -167,6 +167,16 @@ The frontend dev server ([handlr-build](/frontend/build)'s Vite plugin) renders 
 on the fly and proxies `/api` to the backend, so the two halves run side by side. See
 [CLI & Makers](/backend/cli) for the full command list.
 
+## If the install stops
+
+> [!WARNING] "roave/security-advisories ... conflicts with php"
+> The skeleton includes `roave/security-advisories`, a package whose only job is to
+> refuse to install next to anything with a known security hole. If the message names
+> `php` itself, **your PHP version has a published security advisory**, and the version
+> range in the message shows the fix (`>=8.6,<8.6.1` means "upgrade to 8.6.1"). Upgrade
+> PHP (`brew upgrade php` on a Mac with Homebrew), delete the half-created app folder,
+> and run `composer create-project` again.
+
 ## Next
 
 - [Your First App](./first-app) — build an endpoint and a page end to end.
