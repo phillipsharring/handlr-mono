@@ -4,74 +4,39 @@ declare(strict_types=1);
 
 namespace App\Auth;
 
-use Handlr\Config\Environment;
+use Handlr\Core\Cookies;
+use Handlr\Core\Request;
+use Handlr\Core\Response;
 
 /**
- * The flags on the cookies that carry a login, in one place. HTTP only: pipes
- * use this, handlers never do (see tests/Feature/HandlerBoundaryTest.php).
+ * The remember-me cookie: read from the request, set and cleared on the response.
  *
- * Secure everywhere but local and testing. The deployment decides, not the
- * request: behind a proxy or CDN that ends TLS (CloudFront, a load balancer),
- * PHP sees plain HTTP, so `$_SERVER['HTTPS']` is never "on" and cookies would
- * go out without Secure. Environment fails closed: no `app.env` means
- * production, so a missing setting still sends Secure.
+ * Flags (HttpOnly, SameSite=Lax, Secure outside local/testing) come from the
+ * framework's Cookies, which also sets them on the session cookie. Only pipes
+ * use this; handlers never see HTTP (tests/Feature/HandlerBoundaryTest.php).
+ * The token's server side is RememberTokens.
  */
 final class AuthCookies
 {
-    public const REMEMBER = 'remember_token';
-    public const REMEMBER_DAYS = 30;
+    public const string REMEMBER = 'remember_token';
+    public const int REMEMBER_DAYS = 30;
 
-    private const INSECURE_ENVS = ['local', 'testing'];
+    public function __construct(private readonly Cookies $cookies) {}
 
-    public function __construct(private readonly Environment $environment) {}
-
-    /**
-     * PHP's own session cookie (PHPSESSID). Call before the session starts.
-     * HttpOnly keeps it out of reach of page scripts, so an XSS bug cannot
-     * read a login off the page.
-     */
-    public function configureSession(): void
+    public function rememberToken(Request $request): ?string
     {
-        ini_set('session.cookie_httponly', '1');
-        ini_set('session.cookie_samesite', 'Lax');
-        ini_set('session.cookie_secure', $this->secure() ? '1' : '0');
-        ini_set('session.use_only_cookies', '1');
+        return $request->cookie(self::REMEMBER);
     }
 
-    /** The remember-me token the browser sent, if any. */
-    public function rememberToken(): ?string
+    public function withRememberToken(Response $response, string $token): Response
     {
-        $token = $_COOKIE[self::REMEMBER] ?? null;
-
-        return is_string($token) && $token !== '' ? $token : null;
+        return $response->withCookie(
+            $this->cookies->make(self::REMEMBER, $token, expires: time() + self::REMEMBER_DAYS * 86400)
+        );
     }
 
-    public function setRememberToken(string $token): void
+    public function withoutRememberToken(Response $response): Response
     {
-        $this->send($token, time() + self::REMEMBER_DAYS * 86400);
-    }
-
-    public function clearRememberToken(): void
-    {
-        $this->send('', time() - 3600);
-    }
-
-    private function secure(): bool
-    {
-        return !in_array($this->environment->name(), self::INSECURE_ENVS, true);
-    }
-
-    /** Once output has started there is no header left to set, as under the test runner. */
-    private function send(string $value, int $expires): void
-    {
-        if (!headers_sent()) {
-            setcookie(self::REMEMBER, $value, [
-                'expires' => $expires,
-                'path' => '/',
-                'httponly' => true,
-                'samesite' => 'Lax',
-                'secure' => $this->secure(),
-            ]);
-        }
+        return $response->withCookie($this->cookies->forget(self::REMEMBER));
     }
 }

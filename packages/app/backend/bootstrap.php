@@ -11,24 +11,20 @@
  * ```php
  * require_once __DIR__ . '/../bootstrap.php';
  *
- * $app = handlr_app();
- * $container = $app['container'];
- * $config = $app['config'];
+ * $app = handlrApp();
+ * $kernel = new Kernel($app->container, new Router($app->container), $app->root);
  * ```
  *
  * @example Using the bootstrap in a CLI script
  * ```php
  * require_once __DIR__ . '/bootstrap.php';
  *
- * $app = handlr_app();
- * $db = $app['container']->make(DbInterface::class);
+ * $db = handlrApp()->container->get(DbInterface::class);
  * ```
  *
  * @example Accessing the config after bootstrap
  * ```php
- * $app = handlr_app();
- * $dsn = $app['config']['database']['dsn'];
- * $isDebug = $app['config']['app']['debug'];
+ * $isDebug = handlrApp()->config->get('app.debug');
  * ```
  */
 
@@ -40,9 +36,9 @@ if (!defined('HANDLR_APP_ROOT')) {
 
 const HANDLR_APP_APP_PATH = __DIR__ . '/app';
 
-use App\Auth\AuthCookies;
 use Dotenv\Dotenv;
-use Handlr\Config\Loader;
+use Handlr\Config\ConfigLoader;
+use Handlr\Core\Application;
 use Handlr\Core\Container\Container;
 use Handlr\Core\EventManager;
 use Handlr\Core\ServiceProviderRegistry;
@@ -63,21 +59,18 @@ use Psr\Log\LoggerInterface;
  *
  * IMPORTANT: This must NOT create a Request or dispatch the router/kernel.
  *
- * @return array{container: Container, config: array}
+ * Each call builds a new app; nothing is kept between calls. The entrypoint and
+ * each CLI script call it once and pass the result along, and the test kit calls
+ * it per test, so every test starts with a fresh container.
  */
-function handlr_app(): array
+function handlrApp(): Application
 {
-    static $app = null;
-    if (is_array($app)) {
-        return $app;
-    }
-
     // Load environment variables for both web + CLI usage.
-    if (class_exists(Dotenv::class)) {
-        Dotenv::createImmutable(HANDLR_APP_ROOT)->safeLoad();
+    // Variables already in the environment win; no .env is fine (a container or
+    // CI sets them directly).
+    if (is_file(HANDLR_APP_ROOT . '/.env')) {
+        Dotenv::createImmutable(HANDLR_APP_ROOT)->load();
     }
-
-    $appEnv = $_ENV['APP_ENV'] ?? 'production';
 
     // ── Framework-level singletons ──
     // Every Handlr app needs these regardless of which modules are enabled.
@@ -95,18 +88,11 @@ function handlr_app(): array
 
     // ── Config ──
     $configPath = HANDLR_APP_APP_PATH . '/config.php';
-    $config = Loader::load($configPath, $container);
+    $config = (new ConfigLoader())->load($configPath, $container);
 
     // Lock the database in as a singleton AFTER config is loaded so the lazy
     // PDO has its DSN/credentials available on first connect.
     $container->singleton(DbInterface::class, $container->get(DbInterface::class));
-
-    // PHP's session cookie flags, before anything starts a session (the Kernel
-    // does, later). After config, because the Secure flag comes from app.env.
-    // Web only: the CLI has no cookies. See App\Auth\AuthCookies.
-    if (PHP_SAPI !== 'cli') {
-        $container->get(AuthCookies::class)->configureSession();
-    }
 
     // ── Service providers ──
     // Build the registry from `app.providers`, run the register() phase, fill
@@ -122,11 +108,5 @@ function handlr_app(): array
 
     $container->singleton(ServiceProviderRegistry::class, $registry);
 
-    $app = [
-        'container' => $container,
-        'config' => $config,
-        'registry' => $registry,
-    ];
-
-    return $app;
+    return new Application($container, $config, $registry, HANDLR_APP_ROOT);
 }

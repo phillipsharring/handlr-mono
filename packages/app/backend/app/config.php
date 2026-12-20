@@ -6,25 +6,23 @@
  * Returns the configuration array for the Handlr application. Configuration values
  * are loaded from environment variables with sensible defaults for local development.
  *
- * This file is loaded by the bootstrap via Handlr\Config\Loader and the values
- * are made available through the DI container.
+ * This file is loaded by the bootstrap via Handlr\Config\ConfigLoader and the
+ * values are made available through the DI container.
  *
- * @example Loading config through the Loader
+ * @example Loading config
  * ```php
- * use Handlr\Config\Loader;
- *
- * $config = Loader::load(HANDLR_APP_APP_PATH . '/config.php', $container);
- * $dsn = $config['database']['dsn'];
+ * $config = (new ConfigLoader())->load(HANDLR_APP_APP_PATH . '/config.php', $container);
+ * $dsn = $config->get('database.dsn');
  * ```
  *
- * @example Accessing config values from the app
+ * @example Reading config from a service
  * ```php
- * $app = handlr_app();
- * $isDebug = $app['config']['app']['debug'];
+ * public function __construct(private readonly Config $config) {}
+ * $isDebug = $this->config->get('app.debug');
  * ```
  *
  * @return array{
- *     app: array{env: string, debug: bool},
+ *     app: array{env: string, debug: bool, trusted_proxy_hops: int},
  *     database: array{dsn: string, user: string, password: string, options: array}
  * }
  */
@@ -35,6 +33,11 @@ return [
         // APP_DEBUG=true. See Handlr\Config\Environment.
         'env' => $_ENV['APP_ENV'] ?? 'production',
         'debug' => ($_ENV['APP_DEBUG'] ?? 'false') === 'true',
+        // How many proxies stand in front of the app (CloudFront: 1; CloudFront
+        // then a load balancer: 2). Request::clientIp() uses it to find the
+        // visitor in X-Forwarded-For without trusting what a client sends.
+        // 0 (no proxies) locally.
+        'trusted_proxy_hops' => $_ENV['TRUSTED_PROXY_HOPS'] ?? '0',
         // Service providers run during bootstrap. Order matters: each provider's
         // register() phase runs in declared order, then every boot() runs in
         // declared order. To disable a module, comment its provider out.

@@ -4,6 +4,29 @@
 target). It co-versions in lockstep with the framework; this file records changes to the
 **skeleton itself**. Full commit-level detail is in git history.
 
+## 0.24.0 (unreleased)
+
+- **`handlrApp()` replaces `handlr_app()`** in `bootstrap.php`. It returns a
+  `Handlr\Core\Application` (`->container`, `->config`, `->registry`, `->root`) and builds
+  a new one per call; the memoizing `static $app` is gone. It loads config with
+  `ConfigLoader`, and loads `.env` only when there is one.
+- **`public/index.php`** builds `new Kernel(...)` and gets the request from
+  `RequestFactory`.
+- **Cookies go through the response.** `AuthCookies` reads the remember-me cookie from the
+  `Request` and sets or clears it on the `Response` (`withRememberToken()`,
+  `withoutRememberToken()`), using the framework's `Cookies` for the flags. It no longer
+  calls `setcookie()` or configures the session cookie; the framework does that, so
+  `bootstrap.php` no longer calls `configureSession()`.
+- **`app.trusted_proxy_hops`** in `config.php`, from `TRUSTED_PROXY_HOPS` (0 locally), for
+  `Request::clientIp()`.
+- **DB-backed tests.** `tests/bootstrap.php` points the suite at `<your db>_test`, creates
+  it, and migrates it fresh each run; `tests/TestCase.php` extends
+  `Handlr\Testing\TestCase` with a rolled-back transaction per test.
+  `tests/Feature/Auth/AuthFlowTest.php` covers signup, login, remember-me and logout
+  through their pipes. Also a `phpunit.xml`, so Pest doesn't generate one at runtime
+  (which fails on CI runners).
+- `RoutesTest` builds the route table per test instead of caching it in static state.
+
 ## 0.23.0
 
 - Every handler and listener declares `handle(HandlerInput $input)` (or a specific input

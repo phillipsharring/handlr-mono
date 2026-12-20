@@ -6,3 +6,4 @@ vendor
 logs/app.log
 
 composer.lock
+.phpunit.cache

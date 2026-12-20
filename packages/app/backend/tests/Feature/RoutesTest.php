@@ -78,29 +78,24 @@ const STACK_AUTHED = [
 ];
 
 /**
- * Holds the booted app state for the file. Pest test closures run in their
- * own scope and don't share file-level locals — a small static cache class
- * is cleaner than globals and works regardless of Pest's execution model.
+ * The booted app's route table, read out of its Router. Built fresh for each
+ * test (booting is cheap), so nothing is shared between tests.
  */
 final class RoutesTestState
 {
-    public static \Handlr\Core\Container\Container $container;
+    public readonly \Handlr\Core\Container\Container $container;
     /** @var array<string, array{method: string, pattern: string, pipeClasses: array<int,string>}> */
-    public static array $byKey;
+    public readonly array $byKey;
     /** @var array<string, string> */
-    public static array $origins;
+    public readonly array $origins;
 
-    public static function boot(): void
+    public function __construct()
     {
-        if (isset(self::$container)) {
-            return;
-        }
+        $app = handlrApp();
+        $this->container = $app->container;
 
-        $app = handlr_app();
-        self::$container = $app['container'];
-
-        $router = new Router(self::$container);
-        Kernel::getInstance(self::$container, $router, HANDLR_APP_ROOT);
+        $router = new Router($this->container);
+        new Kernel($this->container, $router, $app->root);
 
         // Pull internal state out of the Router via Reflection. The Router
         // intentionally doesn't expose a public accessor for $routes — it's
@@ -112,7 +107,7 @@ final class RoutesTestState
         $routesByMethod = $routesProp->getValue($router);
 
         $originsProp = $ref->getProperty('routeOrigins');
-        self::$origins = $originsProp->getValue($router);
+        $this->origins = $originsProp->getValue($router);
 
         $byKey = [];
         foreach ($routesByMethod as $method => $methodRoutes) {
@@ -128,12 +123,12 @@ final class RoutesTestState
                 ];
             }
         }
-        self::$byKey = $byKey;
+        $this->byKey = $byKey;
     }
 }
 
-beforeAll(function () {
-    RoutesTestState::boot();
+beforeEach(function () {
+    $this->routes = new RoutesTestState();
 });
 
 // ── The expected route table ──
@@ -157,27 +152,27 @@ const EXPECTED_API_ROUTES = [
 // ── Tests ──
 
 it('boots the app without throwing', function () {
-    expect(RoutesTestState::$byKey)->not->toBeEmpty();
+    expect($this->routes->byKey)->not->toBeEmpty();
 });
 
 it('registers the root view-pipe route', function () {
-    expect(RoutesTestState::$byKey)->toHaveKey('GET /');
+    expect($this->routes->byKey)->toHaveKey('GET /');
 });
 
 it('registers every expected API route with the correct pipe chain', function () {
     foreach (EXPECTED_API_ROUTES as [$method, $path, $expectedPipes, $_origin]) {
         $key = "$method $path";
 
-        expect(RoutesTestState::$byKey)->toHaveKey($key);
-        expect(RoutesTestState::$byKey[$key]['pipeClasses'])->toBe($expectedPipes);
+        expect($this->routes->byKey)->toHaveKey($key);
+        expect($this->routes->byKey[$key]['pipeClasses'])->toBe($expectedPipes);
     }
 });
 
 it('attributes each route to the correct origin (app or provider)', function () {
     foreach (EXPECTED_API_ROUTES as [$method, $path, $_pipes, $expectedOrigin]) {
         $key = "$method $path";
-        expect(RoutesTestState::$origins)->toHaveKey($key);
-        expect(RoutesTestState::$origins[$key])->toBe($expectedOrigin);
+        expect($this->routes->origins)->toHaveKey($key);
+        expect($this->routes->origins[$key])->toBe($expectedOrigin);
     }
 });
 
@@ -188,12 +183,12 @@ it('does not register any routes beyond the expected set', function () {
     );
     $expectedKeys[] = 'GET /'; // root view-pipe, intentionally omitted from EXPECTED_API_ROUTES
 
-    $unexpected = array_diff(array_keys(RoutesTestState::$byKey), $expectedKeys);
+    $unexpected = array_diff(array_keys($this->routes->byKey), $expectedKeys);
     expect($unexpected)->toBe([]);
 });
 
 it('throws on a duplicate route registration (conflict detector engaged)', function () {
-    $freshRouter = new Router(RoutesTestState::$container);
+    $freshRouter = new Router($this->routes->container);
     $freshRouter->get('/dupe', []);
 
     expect(fn() => $freshRouter->get('/dupe', []))

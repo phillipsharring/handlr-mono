@@ -24,11 +24,11 @@ class GetLogout implements Pipe
     {
         $this->handler->handle(new LogoutInput(['user_id' => $this->session->get('user_id')]));
 
-        $this->authCookies->clearRememberToken();
         $this->session->regenerate();
         $this->session->destroy();
 
-        return $response->withStatus(Response::HTTP_OK)
+        return $this->authCookies->withoutRememberToken($response)
+            ->withStatus(Response::HTTP_OK)
             ->withJson($this->presenter->success('Logged out.'));
     }
 }

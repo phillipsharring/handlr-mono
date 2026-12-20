@@ -9,7 +9,7 @@
  * This file:
  * - Loads the bootstrap to initialize the app container and config
  * - Creates the Router and Kernel instances
- * - Builds a Request from PHP superglobals
+ * - Builds a Request from PHP superglobals (RequestFactory, which applies app.trusted_proxy_hops)
  * - Dispatches the request through the router pipeline
  * - Sends the response back to the client
  * - Handles uncaught exceptions with appropriate error responses
@@ -44,21 +44,17 @@
 require_once __DIR__ . '/../bootstrap.php';
 
 use Handlr\Core\Kernel;
-use Handlr\Core\Request;
+use Handlr\Core\RequestFactory;
 use Handlr\Core\Response;
 use Handlr\Core\Routes\Router;
 
 try {
-    $app = handlr_app();
-    $container = $app['container'];
+    $app = handlrApp();
+    $kernel = new Kernel($app->container, new Router($app->container), $app->root);
 
-    $router = new Router($container);
-    $kernel = Kernel::getInstance($container, $router, HANDLR_APP_ROOT);
+    $request = $app->container->get(RequestFactory::class)->fromGlobals();
 
-    $request = Request::fromGlobals();
-    $response = new Response;
-
-    $response = $kernel->getRouter()->dispatch($request, $response);
+    $response = $kernel->getRouter()->dispatch($request, new Response());
     $response->send();
 } catch (Throwable $e) {
     // Last resort: something failed before or outside the ErrorPipe (bootstrap,

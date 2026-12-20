@@ -30,7 +30,7 @@ class RememberMePipe implements Pipe
             return $next($request, $response, $args);
         }
 
-        $token = $this->authCookies->rememberToken();
+        $token = $this->authCookies->rememberToken($request);
         if ($token === null) {
             return $next($request, $response, $args);
         }
@@ -38,8 +38,7 @@ class RememberMePipe implements Pipe
         $user = $this->rememberTokens->userFor($token);
         if ($user === null) {
             // Unknown, stale or blocked: drop the cookie so it stops trying.
-            $this->authCookies->clearRememberToken();
-            return $next($request, $response, $args);
+            return $this->authCookies->withoutRememberToken($next($request, $response, $args));
         }
 
         $this->session->regenerate();

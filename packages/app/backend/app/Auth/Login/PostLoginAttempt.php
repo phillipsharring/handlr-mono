@@ -53,7 +53,7 @@ class PostLoginAttempt implements Pipe
         $this->session->set('user_id', $result->data->id);
 
         if (isset($result->meta['remember_token'])) {
-            $this->authCookies->setRememberToken($result->meta['remember_token']);
+            $response = $this->authCookies->withRememberToken($response, $result->meta['remember_token']);
         }
 
         $redirectUrl = $this->determineRedirectUrl();
