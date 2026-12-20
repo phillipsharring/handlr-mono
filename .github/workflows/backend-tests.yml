@@ -1,0 +1,57 @@
+name: Backend Tests
+
+# handlr-backend's test suite on the lowest PHP it supports (composer.json says
+# ">=8.4") and the latest PHP. Separate from docs.yml: this never deploys.
+on:
+  push:
+    paths:
+      - 'packages/backend/**'
+      - '.github/workflows/backend-tests.yml'
+  pull_request:
+    paths:
+      - 'packages/backend/**'
+      - '.github/workflows/backend-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The floor: what composer.json promises. The lock must install as is.
+          - php: '8.4'
+            composer-flags: ''
+          # The latest PHP. Dev tools (Pest 4's paratest) can lag a PHP release
+          # by declaring an upper bound; php+ ignores only upper bounds, so this
+          # still tests our code on the new version.
+          - php: '8.6'
+            composer-flags: '--ignore-platform-req=php+'
+    defaults:
+      run:
+        working-directory: packages/backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, pdo, intl
+          coverage: none
+          tools: composer:v2
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress ${{ matrix.composer-flags }}
+
+      - name: Run tests
+        run: ./vendor/bin/pest
