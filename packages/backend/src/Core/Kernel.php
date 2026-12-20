@@ -269,7 +269,10 @@ final class Kernel
      */
     private function loadRoutes(): void
     {
+        // require, not require_once: each Kernel needs its own routes. With
+        // require_once, a second Kernel in one process (a test suite booting an
+        // app per test) silently got none. routes.php only calls $router.
         $router = $this->router; // NOSONAR
-        require_once $this->appRoot . '/app/routes.php'; // NOSONAR
+        require $this->appRoot . '/app/routes.php'; // NOSONAR
     }
 }

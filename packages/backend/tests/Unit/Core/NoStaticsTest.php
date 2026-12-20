@@ -130,3 +130,17 @@ it('loads config as an instance and binds it, with the old static Loader delegat
         rmdir($dir);
     }
 });
+
+it('loads config with no .env, when the environment supplies the settings', function () {
+    $dir = sys_get_temp_dir() . '/handlr-config-' . bin2hex(random_bytes(4));
+    mkdir("{$dir}/app", 0777, true);
+    file_put_contents("{$dir}/app/config.php", "<?php return ['app' => ['env' => 'testing']];");
+
+    try {
+        expect((new ConfigLoader())->load("{$dir}/app/config.php")->get('app.env'))->toBe('testing');
+    } finally {
+        unlink("{$dir}/app/config.php");
+        rmdir("{$dir}/app");
+        rmdir($dir);
+    }
+});

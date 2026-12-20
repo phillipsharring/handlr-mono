@@ -11,9 +11,11 @@ use Handlr\Core\Container\Container;
 /**
  * Loads the app's .env and config file into a Config.
  *
- * Loads the .env file from the parent directory of the config file (it must
- * exist), then requires the PHP config file and fills a Config with what it
- * returns. Given a container, it builds the Config there and binds it, so the
+ * Loads the .env file from the parent directory of the config file, if there
+ * is one, then requires the PHP config file and fills a Config with what it
+ * returns. Variables already in the environment win over .env, and a missing
+ * .env is fine when the environment supplies everything (a container, CI): a
+ * missing setting still fails where it's used (Db refuses an empty DSN). Given a container, it builds the Config there and binds it, so the
  * rest of the app gets the same one.
  *
  * @example In the app's bootstrap:
@@ -28,7 +30,10 @@ final class ConfigLoader
 {
     public function load(string $configPath, ?Container $container = null): Config
     {
-        Dotenv::createImmutable(dirname($configPath) . '/../')->load();
+        $root = dirname($configPath) . '/../';
+        if (is_file($root . '.env')) {
+            Dotenv::createImmutable($root)->load();
+        }
 
         $configData = require $configPath; // NOSONAR
 
