@@ -38,6 +38,7 @@ class Request
      * @param array<string, mixed> $server Server variables ($_SERVER)
      * @param array<string, string> $headers Request headers
      * @param array<string, mixed> $cookies Request cookies ($_COOKIE)
+     * @param int $trustedProxyHops How many proxies stand in front of the app; see clientIp()
      */
     public function __construct(
         private array $query,
@@ -46,7 +47,11 @@ class Request
         private array $server,
         private array $headers,
         private array $cookies = [],
+        private readonly int $trustedProxyHops = 0,
     ) {
+        if ($trustedProxyHops < 0) {
+            throw new \InvalidArgumentException('trustedProxyHops cannot be negative.');
+        }
         $this->body = trim($this->body);
         $this->normalizeHeaders();
     }
@@ -63,7 +68,9 @@ class Request
     /**
      * Create a Request instance from PHP superglobals.
      *
-     * This is the standard way to create a Request at the start of handling.
+     * @deprecated 0.24 Use {@see RequestFactory::fromGlobals()}, injected, which also
+     *     applies `app.trusted_proxy_hops` for clientIp(). A Request built here
+     *     trusts no proxies. Removed in 0.25.
      *
      * @return self Request populated from $_GET, $_POST, php://input, $_SERVER, and headers
      *
@@ -200,6 +207,48 @@ class Request
         $value = $this->cookies[$name] ?? null;
 
         return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    /**
+     * The client's IP address, or null if it can't be told.
+     *
+     * With no trusted proxies (the default) it's REMOTE_ADDR, the peer that
+     * connected. Behind proxies, REMOTE_ADDR is the nearest proxy, and each proxy
+     * appends the address it received the request from to X-Forwarded-For. With
+     * N trusted proxies the client is the Nth entry from the right; anything to
+     * the left of it came from the client and can say anything. Behind
+     * CloudFront alone N is 1 (the last entry); CloudFront then a load balancer
+     * is 2.
+     *
+     * A request with fewer entries than that didn't come through every proxy, so
+     * its REMOTE_ADDR is the real peer and is used instead.
+     *
+     * Set N with `app.trusted_proxy_hops`; {@see RequestFactory} passes it in.
+     */
+    public function clientIp(): ?string
+    {
+        $remote = $this->validIp($this->server['REMOTE_ADDR'] ?? null);
+
+        if ($this->trustedProxyHops === 0) {
+            return $remote;
+        }
+
+        $header = $this->getHeader('X-Forwarded-For') ?? ($this->server['HTTP_X_FORWARDED_FOR'] ?? '');
+        $entries = array_values(array_filter(
+            array_map('trim', explode(',', (string) $header)),
+            static fn(string $entry): bool => $entry !== '',
+        ));
+
+        if (count($entries) < $this->trustedProxyHops) {
+            return $remote;
+        }
+
+        return $this->validIp($entries[count($entries) - $this->trustedProxyHops]);
+    }
+
+    private function validIp(mixed $value): ?string
+    {
+        return is_string($value) && filter_var($value, FILTER_VALIDATE_IP) !== false ? $value : null;
     }
 
     /**
