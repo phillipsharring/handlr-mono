@@ -21,7 +21,7 @@ class LoadCurrentUserPipe implements Pipe
     {
         $userId = $this->session->get('user_id');
 
-        if (is_string($userId)) {
+        if (is_string($userId) && $userId !== '') {
             $this->currentUser->setUserId($userId);
         }
 

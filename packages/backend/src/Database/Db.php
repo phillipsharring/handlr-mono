@@ -14,6 +14,9 @@ class Db implements DbInterface
 {
     private ?PDO $connection = null;
     private ?PDOStatement $lastStatement = null;
+
+    /** How many beginTransaction() calls are open; past the first, each is a savepoint. */
+    private int $transactionDepth = 0;
     private string $dsn;
     private string $user;
     private string $password;
@@ -142,19 +145,71 @@ class Db implements DbInterface
         return Uuid::fromBytes($bin)->toString();
     }
 
+    /**
+     * Start a transaction, or a savepoint inside the one already open.
+     *
+     * Transactions nest: a handler can begin, commit or roll back its own while
+     * a caller (a larger operation, or the test kit wrapping each test) has one
+     * open. The outermost begin/commit/rollBack talk to the database; the inner
+     * ones are SAVEPOINT, RELEASE SAVEPOINT and ROLLBACK TO SAVEPOINT. A
+     * commit() or rollBack() with nothing open throws, as PDO does.
+     */
     public function beginTransaction(): bool
     {
-        return $this->connect()->beginTransaction();
+        $pdo = $this->connect();
+
+        if ($this->transactionDepth === 0) {
+            $pdo->beginTransaction();
+        } else {
+            $pdo->exec('SAVEPOINT ' . $this->savepoint($this->transactionDepth));
+        }
+
+        $this->transactionDepth++;
+
+        return true;
     }
 
     public function commit(): bool
     {
-        return $this->connect()->commit();
+        $pdo = $this->connect();
+
+        if ($this->transactionDepth <= 1) {
+            $this->transactionDepth = 0;
+
+            return $pdo->commit();
+        }
+
+        $this->transactionDepth--;
+        $pdo->exec('RELEASE SAVEPOINT ' . $this->savepoint($this->transactionDepth));
+
+        return true;
     }
 
     public function rollBack(): bool
     {
-        return $this->connect()->rollBack();
+        $pdo = $this->connect();
+
+        if ($this->transactionDepth <= 1) {
+            $this->transactionDepth = 0;
+
+            return $pdo->rollBack();
+        }
+
+        $this->transactionDepth--;
+        $pdo->exec('ROLLBACK TO SAVEPOINT ' . $this->savepoint($this->transactionDepth));
+
+        return true;
+    }
+
+    /** How many transactions are open, counting savepoints; 0 when none is. */
+    public function transactionDepth(): int
+    {
+        return $this->transactionDepth;
+    }
+
+    private function savepoint(int $level): string
+    {
+        return 'handlr_savepoint_' . $level;
     }
 
     public function inTransaction(): bool
