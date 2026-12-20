@@ -274,11 +274,11 @@ here.
 - **Moving seven apps onto it is real work,** done once. Each app's extras have to be
   re-expressed as hooks, and each app's `users` table checked once against the
   module's definition.
-- **A module's pages can't be quietly replaced.** handlr-build reads the app's
-  `content/pages` first and fails the build if a module page has the same route. It
-  never picks one silently, and that should stay. So an app that wants its own login
-  page has to say so: turn the module's page off (along the lines of
-  `configure(auth, { pages: { login: false } })`) and provide its own.
+- **A module's pages can't be quietly replaced.** handlr-build fails the build if an
+  app page and a module page share a route. It never picks one silently, and that
+  should stay. For now an app that wants its own login page resolves the collision by
+  hand (delete or rename one side). A per-module, per-page config switch was considered
+  and not wanted. See _Open questions_.
 
 ## Plan
 
@@ -297,16 +297,24 @@ here.
 
 ## Open questions
 
-- **Turning a module page off:** handlr-build fails loud on a route collision (good).
-  What's the switch an app uses to drop one module page and supply its own, and does
-  handlr-build support it yet? Needed before step 3.
+- **Replacing a module page, deliberately parked.** handlr-build fails loud on a route
+  collision (good), and for now collisions are resolved by hand. One idea is a fixed
+  order of precedence (the app's page, then a module's, then the framework's), but it's
+  too early to commit to. This is one face of a bigger question that also covers
+  migrations and config: where does shared code live, how is it found, and what
+  happens when "our code" and "their code" do the same thing? Laravel answers it by
+  publishing (copying) files into the app; Handlr's service-provider paths are already
+  a better answer for migrations. There may be a principle under it. Not settled by
+  this ADR.
 - **Restyling without replacing:** can an app restyle the module's pages through
   Tailwind and its layout alone, or will apps end up turning pages off just to change
   how they look?
 - **Native clients (ADR 0005).** The iOS case: a client with no cookie jar carries its
   session id in a header, and the session's read/write is abstracted behind a
-  transport. The module's login has to work either way. ADR 0005 is still Proposed;
-  the cookie work in step 1 should leave room for it rather than settle it.
+  transport. The module's login has to work either way. ADR 0005 and this one can be
+  built in either order; whichever comes second adapts to the first. If this one goes
+  first, the cookie work in step 1 should leave room for a transport rather than
+  settle it.
 - **Roles and permissions tables.** `PermissionService` is in the framework but the
   tables come from skeleton migrations. This ADR puts the tables in the module; check
   nothing in the framework assumes an app owns them.
