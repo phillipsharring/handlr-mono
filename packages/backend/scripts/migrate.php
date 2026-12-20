@@ -37,7 +37,7 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
-use Handlr\Config\Loader;
+use Handlr\Config\ConfigLoader;
 use Handlr\Core\Container\Container;
 use Handlr\Core\ServiceProviderRegistry;
 use Handlr\Database\Db;
@@ -72,13 +72,14 @@ class MigrateCommand extends Command
             return $this->displayHelp($output, false);
         }
 
-        // Prefer the app's bootstrap (loads .env + config consistently for web + CLI).
-        if (function_exists('handlr_app')) {
-            $app = handlr_app();
+        // Prefer the app's bootstrap (loads .env + config consistently for web + CLI):
+        // handlrApp() returns an Application (0.24+); the older handlr_app()
+        // returns an array and is still read until 0.25.
+        if (function_exists('handlrApp')) {
+            $container = handlrApp()->container;
+        } elseif (function_exists('handlr_app')) {
             /** @var Container $container */
-            $container = $app['container'];
-            /** @var array $config */
-            $config = $app['config'];
+            $container = handlr_app()['container'];
         } else {
             $container = new Container();
 
@@ -92,7 +93,7 @@ class MigrateCommand extends Command
                 ? ($appPath . '/config.php')
                 : ($appRoot . '/app/config.php');
 
-            $config = Loader::load($configPath, $container);
+            (new ConfigLoader())->load($configPath, $container);
         }
 
         $db = $container->get(DbInterface::class);

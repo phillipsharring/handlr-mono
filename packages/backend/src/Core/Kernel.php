@@ -26,20 +26,17 @@ use SessionHandlerInterface;
 /**
  * Application kernel that bootstraps and wires together core services.
  *
- * Singleton that initializes the application by loading the bootstrap file,
- * registering core services (logger, database, session), adding global pipes,
- * and loading route definitions.
+ * Built once per PHP request by the entrypoint. Its constructor loads the
+ * bootstrap file, registers core services (logger, database, session), adds
+ * global pipes, and loads route definitions. Nothing reaches it statically:
+ * whatever needs a service gets it injected.
  *
  * @example
- *     $kernel = Kernel::getInstance($container, $router, '/var/www/app');
- *     $router = $kernel->getRouter();
- *     $container = Kernel::getContainer();
+ *     $kernel = new Kernel($container, new Router($container), HANDLR_APP_ROOT);
+ *     $response = $kernel->getRouter()->dispatch($request, new Response());
  */
 final class Kernel
 {
-    /** @var Kernel|null Singleton instance */
-    private static ?Kernel $instance = null;
-
     /** @var string Absolute path to the application root directory */
     private string $appRoot;
 
@@ -49,20 +46,17 @@ final class Kernel
     /** @var Router HTTP router instance */
     private Router $router;
 
-    /** Private constructor to enforce singleton pattern. */
-    private function __construct() {}
-
     /**
-     * Initialize the kernel with dependencies and boot the application.
+     * Build the kernel and boot the application.
      *
      * Loads bootstrap file, registers core services, adds global pipes,
-     * and loads route definitions. Called automatically by getInstance().
+     * and loads route definitions.
      *
      * @param Container $container The DI container instance
      * @param Router $router The router instance
      * @param string $appRoot Absolute path to the application root
      */
-    public function initialize(Container $container, Router $router, string $appRoot): void
+    public function __construct(Container $container, Router $router, string $appRoot)
     {
         $this->container = $container;
         $this->router = $router;
@@ -88,39 +82,13 @@ final class Kernel
     }
 
     /**
-     * Get or create the singleton kernel instance.
-     *
-     * On first call, creates and initializes the kernel. Subsequent calls
-     * return the existing instance (parameters are ignored after first call).
-     *
-     * @param Container $container The DI container instance
-     * @param Router $router The router instance
-     * @param string $appRoot Absolute path to the application root
-     * @return Kernel The singleton kernel instance
+     * @deprecated 0.24 Use `new Kernel($container, $router, $appRoot)`. This no
+     *     longer keeps a shared instance, and `Kernel::getContainer()` is gone:
+     *     inject what you need instead. Removed in 0.25.
      */
     public static function getInstance(Container $container, Router $router, string $appRoot): Kernel
     {
-        if (self::$instance === null) {
-            self::$instance = new self();
-            self::$instance->initialize($container, $router, $appRoot);
-        }
-
-        return self::$instance;
-    }
-
-    /**
-     * Get the DI container from the kernel singleton.
-     *
-     * @return Container The container instance
-     * @throws \RuntimeException If the kernel has not been initialized
-     */
-    public static function getContainer(): Container
-    {
-        if (self::$instance === null) {
-            throw new \RuntimeException('Kernel has not been initialized yet.');
-        }
-
-        return self::$instance->container;
+        return new self($container, $router, $appRoot);
     }
 
     /**
@@ -261,7 +229,7 @@ final class Kernel
     /**
      * Run the providers' boot() phase.
      *
-     * The app's `handlr_app()` is responsible for building the
+     * The app's `handlrApp()` is responsible for building the
      * `ServiceProviderRegistry` and calling `registerAll()` /
      * `applyEvents()` / `applyConfigDefaults()`. The Kernel handles the
      * runtime side: `bootAll()` first, then `applyRoutes()` AFTER the app's

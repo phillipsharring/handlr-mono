@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Handlr\Validation\Rules;
 
-use Handlr\Core\Kernel;
 use Handlr\Database\Db;
 
 /**
@@ -18,14 +17,7 @@ use Handlr\Database\Db;
  */
 class ExistsRule extends BaseRule
 {
-    private Db $db;
-
-    public function __construct(public string $field)
-    {
-        parent::__construct($field);
-
-        $this->db = Kernel::getContainer()->singleton(Db::class);
-    }
+    public function __construct(private readonly Db $db) {}
 
     public function validate($value, array $ruleArgs = [], array $data = []): bool
     {

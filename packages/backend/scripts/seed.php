@@ -49,7 +49,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../bootstrap.php';
 
-use Handlr\Config\Loader;
+use Handlr\Config\ConfigLoader;
 use Handlr\Core\Container\Container;
 use Handlr\Core\ServiceProviderRegistry;
 use Handlr\Database\Db;
@@ -82,13 +82,14 @@ class SeedCommand extends Command
     {
         $fresh = $input->getOption('fresh');
 
-        // Prefer the app's bootstrap (loads .env + config consistently for web + CLI).
-        if (function_exists('handlr_app')) {
-            $app = handlr_app();
+        // Prefer the app's bootstrap (loads .env + config consistently for web + CLI):
+        // handlrApp() returns an Application (0.24+); the older handlr_app()
+        // returns an array and is still read until 0.25.
+        if (function_exists('handlrApp')) {
+            $container = handlrApp()->container;
+        } elseif (function_exists('handlr_app')) {
             /** @var Container $container */
-            $container = $app['container'];
-            /** @var array $config */
-            $config = $app['config'];
+            $container = handlr_app()['container'];
         } else {
             $container = new Container();
 
@@ -102,7 +103,7 @@ class SeedCommand extends Command
                 ? ($appPath . '/config.php')
                 : ($appRoot . '/app/config.php');
 
-            $config = Loader::load($configPath, $container);
+            (new ConfigLoader())->load($configPath, $container);
         }
 
         $db = $container->get(DbInterface::class);

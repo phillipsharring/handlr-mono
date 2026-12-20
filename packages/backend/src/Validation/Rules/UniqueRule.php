@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Handlr\Validation\Rules;
 
-use Handlr\Core\Kernel;
 use Handlr\Database\Db;
 
 /**

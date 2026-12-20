@@ -23,7 +23,7 @@ final class KernelTestRecorder implements ChangeRecorder
 }
 
 /**
- * The Kernel is a singleton with a private constructor, and initialize() needs a
+ * The Kernel's constructor needs a
  * whole app on disk. These tests only care about the replaceable defaults, so
  * build a bare Kernel around a container and run just that step.
  */

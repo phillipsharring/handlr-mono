@@ -7,10 +7,12 @@ namespace Handlr\Permissions\Pipes;
 use Handlr\Api\ErrorCode;
 use Handlr\Api\Presenter;
 use Handlr\Permissions\PermissionService;
-use Handlr\Core\Kernel;
+use Handlr\Core\Container\ContainerInterface;
 use Handlr\Core\Request;
 use Handlr\Core\Response;
 use Handlr\Pipes\Pipe;
+use Handlr\Pipes\ResolvesFromScope;
+use LogicException;
 
 /**
  * Requires ALL listed permissions. Denies if any are missing.
@@ -19,7 +21,7 @@ use Handlr\Pipes\Pipe;
  *
  * Must run AFTER LoadCurrentUserPipe (needs CurrentUser populated).
  */
-class RequireAllPermissionsPipe implements Pipe
+class RequireAllPermissionsPipe implements Pipe, ResolvesFromScope
 {
     /** @var string[] */
     private readonly array $permissions;
@@ -61,12 +63,28 @@ class RequireAllPermissionsPipe implements Pipe
         $this->permissionService = $permissionService;
     }
 
-    public function getAuthorizationService(): ?PermissionService
+    public function getAuthorizationService(): PermissionService
     {
-        if ($this->permissionService === null) {
-            $this->permissionService = Kernel::getContainer()->get(PermissionService::class);
+        return $this->permissionService ?? throw new LogicException(
+            static::class . ' has no PermissionService. On a route the Router supplies one from the '
+            . 'request scope (inScope()); elsewhere, pass one to the constructor.'
+        );
+    }
+
+    /**
+     * The Router calls this when a request reaches the pipe: a copy with the
+     * request's PermissionService (which needs that request's CurrentUser).
+     * One passed to the constructor is kept.
+     */
+    public function inScope(ContainerInterface $scope): Pipe
+    {
+        if ($this->permissionService !== null) {
+            return $this;
         }
 
-        return $this->permissionService;
+        $pipe = clone $this;
+        $pipe->permissionService = $scope->get(PermissionService::class);
+
+        return $pipe;
     }
 }

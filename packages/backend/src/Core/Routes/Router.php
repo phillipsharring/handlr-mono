@@ -13,6 +13,7 @@ use Handlr\Core\Request;
 use Handlr\Core\RequestTrace;
 use Handlr\Core\Response;
 use Handlr\Pipes\Pipe;
+use Handlr\Pipes\ResolvesFromScope;
 use Handlr\Policies\PolicyAction;
 use Handlr\RecordLoading\RecordRegistry;
 use Handlr\RecordLoading\RecordLoader;
@@ -224,6 +225,9 @@ class Router
 
             if (is_string($pipeClass)) {
                 $pipeline->defer(static fn(): Pipe => $scope->get($pipeClass));
+            } elseif ($pipeClass instanceof ResolvesFromScope) {
+                // An instance from routes.php that needs this request's services.
+                $pipeline->defer(static fn(): Pipe => $pipeClass->inScope($scope));
             } else {
                 $pipeline->lay($pipeClass);
             }
