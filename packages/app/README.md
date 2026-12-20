@@ -2,6 +2,10 @@
 
 ![Handlr](handlr.png)
 
+> **Read-only mirror.** The skeleton is developed in
+> [handlr-mono](https://github.com/phillipsharring/handlr-mono) (`packages/app`) and
+> split out here for Packagist. Send issues and pull requests to handlr-mono.
+
 A full-stack Handlr app skeleton  - the starting point for a server-driven web app built on **HTMX + Handlebars + Tailwind** on the front end and a **PHP Pipe + Handler** framework on the back end.
 
 📖 **Documentation:** https://handlr.dev/getting-started/installation

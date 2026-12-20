@@ -2,6 +2,13 @@
     "name": "@phillipsharring/handlr-build",
     "version": "0.22.0",
     "description": "Build mechanics for Handlr sites: HTML compiler, page baker, Vite dev plugin",
+    "homepage": "https://github.com/phillipsharring/handlr-mono/tree/main/packages/build",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/phillipsharring/handlr-mono.git",
+        "directory": "packages/build"
+    },
+    "bugs": "https://github.com/phillipsharring/handlr-mono/issues",
     "type": "module",
     "exports": {
         ".": "./src/index.mjs",

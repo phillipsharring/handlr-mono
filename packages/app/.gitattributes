@@ -3,5 +3,8 @@
 /h.png export-ignore
 /.gitattributes export-ignore
 
+# The mirror's close-pull-request workflow, not the new app's
+/.github export-ignore
+
 # The skeleton's release history, not the new app's
 /CHANGELOG.md export-ignore

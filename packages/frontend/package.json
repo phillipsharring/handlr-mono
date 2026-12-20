@@ -2,6 +2,13 @@
     "name": "@phillipsharring/handlr-frontend",
     "version": "0.22.0",
     "description": "HTMX + Handlebars + Tailwind frontend framework",
+    "homepage": "https://github.com/phillipsharring/handlr-mono/tree/main/packages/frontend",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/phillipsharring/handlr-mono.git",
+        "directory": "packages/frontend"
+    },
+    "bugs": "https://github.com/phillipsharring/handlr-mono/issues",
     "type": "module",
     "scripts": {
         "test": "node --test tests/*.test.mjs"

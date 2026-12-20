@@ -3,6 +3,11 @@
     "description": "Full-stack Handlr app skeleton — HTMX/Handlebars/Tailwind frontend + PHP Pipe+Handler backend, scaffolded in one command",
     "type": "project",
     "license": "MIT",
+    "support": {
+        "issues": "https://github.com/phillipsharring/handlr-mono/issues",
+        "source": "https://github.com/phillipsharring/handlr-mono/tree/main/packages/app",
+        "docs": "https://handlr.dev/getting-started/installation"
+    },
     "homepage": "https://github.com/phillipsharring/handlr-mono/tree/main/packages/app",
     "authors": [
         {

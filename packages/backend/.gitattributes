@@ -1,0 +1,4 @@
+# Kept out of `composer require` downloads: GitHub-only files.
+/.github export-ignore
+/.gitattributes export-ignore
+/handlr.png export-ignore

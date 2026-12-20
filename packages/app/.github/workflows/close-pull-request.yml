@@ -1,0 +1,23 @@
+# This repo is a read-only split of handlr-mono (packages/app). Pull requests
+# opened here are closed with a pointer to the monorepo. No code is checked out,
+# so pull_request_target is safe here.
+name: Close pull requests
+
+on:
+  pull_request_target:
+    types: [opened, reopened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  close:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Point to handlr-mono and close
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh pr close "$PR" --repo "$REPO" --comment "Thanks! This repository is a read-only split of [handlr-mono](https://github.com/phillipsharring/handlr-mono) (\`packages/app\`). Please open your pull request there."

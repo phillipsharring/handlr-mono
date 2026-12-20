@@ -4,6 +4,11 @@
   "minimum-stability": "stable",
   "type": "library",
   "license": "MIT",
+  "support": {
+    "issues": "https://github.com/phillipsharring/handlr-mono/issues",
+    "source": "https://github.com/phillipsharring/handlr-mono/tree/main/packages/backend",
+    "docs": "https://handlr.dev/backend/"
+  },
   "keywords": [ "framework", "handlr" ],
   "homepage": "https://github.com/phillipsharring/handlr-mono/tree/main/packages/backend",
   "authors": [

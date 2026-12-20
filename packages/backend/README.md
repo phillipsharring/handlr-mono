@@ -2,6 +2,10 @@
 
 ![Handlr](handlr.png)
 
+> **Read-only mirror.** This package is developed in
+> [handlr-mono](https://github.com/phillipsharring/handlr-mono) (`packages/backend`) and
+> split out here for Packagist. Send issues and pull requests to handlr-mono.
+
 A lightweight PHP middleware-style framework built around the **Pipe + Handler** pattern.
 
 📖 **Documentation:** https://handlr.dev/backend/
