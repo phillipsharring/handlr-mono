@@ -295,6 +295,27 @@ here.
    oldest tables; its migrate is the real test of "add what's missing").
 5. **Then decide on admin screens** (users and roles) with what we learned.
 
+### Step 1, as built (0.24)
+
+Done, with these differences from the decision above:
+
+- **Deleting a cookie** is `$response->withCookie($cookies->forget($name))`, not a
+  `withoutCookie()`. One method on `Response`; the `Cookies` service owns the flags, so a
+  deletion is sent with the same Secure flag the cookie was set with.
+- **The proxy setting is a hop count**, `app.trusted_proxy_hops`, not a list of proxy
+  addresses. Every app sits behind CloudFront (1 hop), whose edge addresses change.
+- **The permission pipes** were the framework's own users of the static container. They
+  now get `PermissionService` from the request scope through a new `ResolvesFromScope`,
+  so `new RequirePermissionPipe('admin.access')` in `routes.php` still works.
+- **`ConfigLoader`** is a new class; a static and an instance method can't share the name
+  `load()`, so `Loader::load()` stays as a deprecated shim until 0.25.
+- **The kit needed nested transactions**, because apps open their own inside handlers.
+  `Db` now uses savepoints past the first level.
+- **Found on the way and fixed:** the `unique` and `exists` validation rules never had a
+  working database; `CurrentUser` counted an empty id as signed in; a second `Kernel` in
+  one process got no routes; the XSRF-TOKEN cookie went out without Secure behind a
+  proxy.
+
 ## Open questions
 
 - **Replacing a module page, deliberately parked.** handlr-build fails loud on a route

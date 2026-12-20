@@ -1,5 +1,75 @@
 # Changelog
 
+## 0.24.0 (unreleased)
+
+Groundwork for `handlr-module-auth` (ADR 0006, step 1): cookies and the client IP move
+into the framework, the testing kit lands, and the last statics around bootstrapping go.
+
+### Added
+
+- **Cookies on `Request` and `Response`.** `Request::cookie($name)` reads one;
+  `Response::withCookie(Cookie $cookie)` sets one, and `Response::send()` is now the only
+  `setcookie()` call. Build cookies with the injectable **`Cookies`**:
+  `$cookies->make($name, $value, expires: ...)`, and `$cookies->forget($name)` to delete.
+  Defaults: HttpOnly, SameSite=Lax, path `/`, and Secure everywhere except the `local`
+  and `testing` environments (an unknown environment counts as production).
+- **Session cookie flags in the framework.** `Session::start()` applies the same flags,
+  plus `session.use_only_cookies`, when given a `Cookies`, which the Kernel passes. Apps
+  can drop their own `ini_set('session.cookie_*')` setup.
+- **`Request::clientIp()`** with **`app.trusted_proxy_hops`** (default 0): with N proxies
+  in front of the app, the client is the Nth `X-Forwarded-For` entry from the right, so
+  anything a client forges further left is ignored. Replaces each app's `ClientIp::get()`.
+- **`RequestFactory`** (injected) builds the `Request` from the superglobals, cookies and
+  trusted hops included.
+- **`Handlr\Testing\TestCase`**, a base class for app and module tests: a fresh app per
+  test from your `createApplication()`, an in-memory **`ArraySession`**, a transaction
+  rolled back after each test (`$usesDatabase`), and `request()`, `runPipe()`, `json()`,
+  `statusOf()`, `actingAs()`.
+- **Nested transactions.** Past the first, `Db::beginTransaction()` / `commit()` /
+  `rollBack()` are savepoints, so a handler's transaction runs inside a caller's (or a
+  test's). `Db::transactionDepth()`.
+- **`BaseMigration::ensureColumn()` and `ensureIndex()`**: add what's missing and return
+  whether they did, for migrations that may meet part of the schema already.
+- **`Application`**, what an app's `handlrApp()` returns (`container`, `config`,
+  `registry`, `root`). The `migrate` and `seed` scripts read `handlrApp()`.
+- **`ConfigLoader`**, the instance replacement for `Loader::load()`.
+- **`ResolvesFromScope`**: a pipe built in `routes.php` (`new SomePipe('arg')`) that
+  needs per-request services; the Router hands it the request scope.
+- **`CurrentUser::clear()`** signs the request out.
+
+### Changed (breaking)
+
+- **`Kernel` is built with `new Kernel($container, $router, $appRoot)`.** It was a
+  singleton. **`Kernel::getContainer()` is gone**: inject what you need.
+  `Kernel::getInstance()` still works, deprecated, but no longer keeps a shared instance.
+- **`EnsureCsrfTokenPipe` takes `Cookies`** and sets `XSRF-TOKEN` through the response.
+  Its Secure flag now follows the environment; it came from `$_SERVER['HTTPS']`, which is
+  empty behind a proxy that terminates TLS, so production sent the cookie without Secure.
+- **`CurrentUser::setUserId('')` throws.** An empty id counted as signed in; use `clear()`.
+  `LoadCurrentUserPipe` ignores an empty `user_id` in the session.
+- **`RequirePermissionPipe` / `RequireAllPermissionsPipe` get `PermissionService` from the
+  request scope** (through `ResolvesFromScope`), not from the static container. Used
+  outside a route, pass one to the constructor; without one they throw.
+- **`.env` is optional.** `ConfigLoader` (and so `Loader::load()`) loads it when it exists,
+  and variables already in the environment still win. It used to throw without one.
+
+### Deprecated (removed in 0.25)
+
+- `Request::fromGlobals()` (it trusts no proxies): use `RequestFactory::fromGlobals()`.
+- `Loader::load()`: use `(new ConfigLoader())->load()`.
+- `Kernel::getInstance()`: use `new Kernel(...)`.
+- An app bootstrap's `handlr_app()` returning an array: the scripts still read it, but
+  return an `Application` from `handlrApp()`.
+
+### Fixed
+
+- **The `unique` and `exists` validation rules never had a working database.**
+  `RuleValidatorFactory` built every rule in a fresh, empty `Container`, and `ExistsRule`
+  had a constructor parameter no container could fill. The factory now uses the app's
+  container, and both rules take the `Db` by injection.
+- **A second `Kernel` in one process got no routes**, because routes were loaded with
+  `require_once`. Each Kernel now loads `app/routes.php` itself.
+
 ## 0.23.0
 
 ### Added

@@ -27,6 +27,87 @@ you're moving to.
 
 The searches below use `rg` (ripgrep), run from the app's root. `grep -rn` works too.
 
+## 0.24
+
+Backend only. Cookies and the client IP move into the framework, there's a testing kit,
+and the last statics around bootstrapping go. The deprecated names keep working until
+0.25, so most of this can be done over time.
+
+### Required
+
+**`Kernel::getContainer()` is gone.** Nothing should reach the container statically:
+inject the service instead.
+
+```bash
+rg -n 'Kernel::getContainer' backend
+```
+
+**`CurrentUser::setUserId('')` throws.** An empty id used to count as signed in. Test
+suites that "signed out" this way (reuselists' `TestCase` did) use `clear()`.
+
+```bash
+rg -n "setUserId\(''\)|setUserId\(\"\"\)" backend
+```
+
+**Environments on plain `http://` must be called `local` or `testing`.** The XSRF-TOKEN
+cookie (and the session cookie) are now Secure everywhere else, and a browser drops a
+Secure cookie over plain HTTP, so CSRF checks would fail. This was already true of the
+skeleton's remember-me cookie. Production is unaffected, except that the XSRF-TOKEN
+cookie is now Secure there too, which it should always have been.
+
+### Check
+
+**The entrypoint.** In `public/index.php`, replace `Kernel::getInstance(...)` with
+`new Kernel($container, $router, HANDLR_APP_ROOT)`, and `Request::fromGlobals()` with
+`$container->get(RequestFactory::class)->fromGlobals()`. Tests that boot a Kernel change
+the same way.
+
+```bash
+rg -n 'Kernel::getInstance|Request::fromGlobals|Loader::load' backend
+```
+
+**`handlr_app()` to `handlrApp()`.** In `bootstrap.php`, rename it, drop the
+`static $app` memo, load config with `(new ConfigLoader())->load(...)`, and return
+`new Application($container, $config, $registry, HANDLR_APP_ROOT)`; callers read
+`$app->container` instead of `$app['container']`. Compare with a fresh skeleton's
+`bootstrap.php`. The `migrate` and `seed` scripts read either name until 0.25.
+
+`handlrApp()` builds a whole new app on every call, so only entry points call it (the
+front controller, a CLI script, the test bootstrap), once. App code that calls
+`handlr_app()` to reach the container (reuselists' `StripeService` does) was leaning on
+the memo as a service locator: take those dependencies through the constructor instead,
+before renaming.
+
+```bash
+rg -n 'handlr_app\(' backend
+```
+
+**The client IP.** Replace the app's `ClientIp::get()` (and `TurnstileVerifier::clientIp()`)
+with `$request->clientIp()` in the pipe, and set `app.trusted_proxy_hops` from
+`TRUSTED_PROXY_HOPS`: `1` behind CloudFront, which matches what `ClientIp::get()` did
+(the last `X-Forwarded-For` entry), and `0` locally.
+
+```bash
+rg -n 'ClientIp::get|clientIp\(\)|HTTP_X_FORWARDED_FOR|REMOTE_ADDR' backend/app
+```
+
+**Cookies.** `setcookie()` and `$_COOKIE` belong to the framework now. Read with
+`$request->cookie($name)`; set with `$response->withCookie($cookies->make(...))`; delete
+with `$response->withCookie($cookies->forget($name))`, injecting `Handlr\Core\Cookies`.
+The skeleton's `AuthCookies` shows the shape (`withRememberToken()`,
+`withoutRememberToken()`). Once nothing sets the session cookie flags itself,
+`AuthCookies::configureSession()` and its call in `bootstrap.php` can go: the framework
+sets them.
+
+```bash
+rg -n 'setcookie|\$_COOKIE|configureSession|session\.cookie_' backend
+```
+
+**Tests.** `Handlr\Testing\TestCase` can replace a hand-written base class: see the
+skeleton's `tests/TestCase.php`, `tests/bootstrap.php` and `tests/Feature/Auth/`. Its
+`ArraySession` can replace an app's own. If the app has no `phpunit.xml`, add one: without
+it Pest generates a config at runtime, and that fails on GitHub runners.
+
 ## 0.23
 
 Backend only. A handler takes one shape now: a `HandlerInput`. See

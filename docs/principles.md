@@ -705,8 +705,9 @@ public function handle(LogoutInput|HandlerInput $input): HandlerResult
 
 // the pipe
 $this->handler->handle(new LogoutInput(['user_id' => $this->session->get('user_id')]));
-$this->authCookies->clearRememberToken();
 $this->session->destroy();
+
+return $response->withCookie($this->cookies->forget('remember_token'));
 ```
 
 > **In plain terms:** if a handler needs to know who's logged in, the pipe tells it. The

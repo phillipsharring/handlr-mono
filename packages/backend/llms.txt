@@ -53,11 +53,14 @@ LLMs default to the magic-framework habits Handlr rejects. When generating code:
 
 ## Request lifecycle
 
-- [Core/Kernel.php](src/Core/Kernel.php): boot singleton — registers services (Logger, Db, Session, Mailer, RecordRegistry + RecordLoader), adds global pipes (ErrorPipe, LogPipe), then boots providers → loads `app/routes.php` (declares junctions) → applies provider routes (fills them).
+- [Core/Kernel.php](src/Core/Kernel.php): `new Kernel($container, $router, $appRoot)`, once per request from `public/index.php` (no singleton, no static container): registers services (Logger, Db, Session, Mailer, RecordRegistry + RecordLoader), adds global pipes (ErrorPipe, LogPipe), then boots providers → loads `app/routes.php` (declares junctions) → applies provider routes (fills them).
 - [Core/Routes/Router.php](src/Core/Routes/Router.php): `dispatch()` matches the route, opens a request scope, `lay()`s global pipes, `defer()`s route pipes through the scope, injects a `LoadRecordPipe` just before the route's last pipe when the route has a `Loads` spec.
 - [Core/Routes/Pipeline.php](src/Core/Routes/Pipeline.php): the onion. `lay(Pipe)` = built instance; `defer(fn(): Pipe)` = lazy link; `run()` folds them into a nested `$next` chain.
 - [Pipes/Pipe.php](src/Pipes/Pipe.php): the contract — `handle(Request, Response, array $args, callable $next): Response`. Return `$next(...)` to continue or a `Response` to short-circuit.
-- [Core/Request.php](src/Core/Request.php), [Core/Response.php](src/Core/Response.php): immutable HTTP value objects (`Response` has `HTTP_*` constants + `withJson/withHtml/withRedirect`).
+- [Core/Request.php](src/Core/Request.php), [Core/Response.php](src/Core/Response.php): immutable HTTP value objects (`Response` has `HTTP_*` constants + `withJson/withHtml/withRedirect/withCookie`). `Request::cookie($name)` and `Request::clientIp()` (trusts `app.trusted_proxy_hops` proxies in `X-Forwarded-For`). Built by [Core/RequestFactory.php](src/Core/RequestFactory.php) `fromGlobals()`.
+- [Core/Cookies.php](src/Core/Cookies.php), [Core/Cookie.php](src/Core/Cookie.php): inject `Cookies` to `make()` / `forget()` a `Cookie` (HttpOnly, SameSite=Lax, Secure outside `local`/`testing`); put it on the response with `withCookie()`. `Response::send()` is the only `setcookie()`; the session cookie gets the same flags.
+- [Pipes/ResolvesFromScope.php](src/Pipes/ResolvesFromScope.php): a pipe instance built in `routes.php` that needs per-request services; the Router calls `inScope($scope)` when the request reaches it (the permission pipes do this).
+- [Core/Application.php](src/Core/Application.php): what the app's `handlrApp()` returns (`container`, `config`, `registry`, `root`); a new one per call.
 - [Core/RequestException.php](src/Core/RequestException.php): base HTTP exception (message + status). `ErrorPipe` renders any subclass at its status — this is why `RecordNotFound` (404) / `PolicyDenied` (403) need no per-route wiring.
 
 ## Dependency injection
@@ -85,7 +88,7 @@ LLMs default to the magic-framework habits Handlr rejects. When generating code:
 - [Database/Table.php](src/Database/Table.php): table gateway, `@template T of Record`. `findById/findFirst/findWhere/paginate/count`, `insert/insertMany/update/delete`, and `hydrate(row)` (decodes BINARY(16) UUIDs — use it, not `new Record($row)`). Conditions DSL + `IN/BETWEEN/LIKE/NULL`, indexed `orderBy`.
 - [Database/Record.php](src/Database/Record.php): one row's data, not Active Record (its Table loads and saves it). **`__get`/`__set` magic over `$data`**: never declare real public props for columns (they shadow the magic and break `update()`). `$uuidColumns`, `$casts`, `$readOnly` (query-added columns, never written), UUIDv7 auto-id, `toPersistableArray()`.
 - [Database/Db.php](src/Database/Db.php): PDO wrapper (`execute`, `uuidToBin/binToUuid`, transactions). [Query.php](src/Database/Query.php): base for custom SQL (`rows/row/column/scalar`, plus `count/exists`, which wrap the query that fetches the rows).
-- [Database/Migrations/](src/Database/Migrations/): `MigrationRunner`, `BaseMigration`, `Seeder`.
+- [Database/Migrations/](src/Database/Migrations/): `MigrationRunner`, `BaseMigration` (forward-only `up()`; `tableExists()` / `columnExists()` / `indexExists()`, and `ensureColumn()` / `ensureIndex()` to add what's missing), `Seeder`.
 
 ## Handlers, validation, responses
 
@@ -102,6 +105,7 @@ names and namespaces; nothing is called just "Auth".
 - [Permissions/](src/Permissions/): coarse, role/permission-based authorization. `PermissionService` (`forCurrentUser(): ?UserPermissions`, `requireForCurrentUser()`; you implement `PermissionsProviderInterface` over your tables), `UserPermissions` (`hasRole()`, `hasPermission()`), `Pipes/RequirePermissionPipe` (any of) / `Pipes/RequireAllPermissionsPipe`. Per-record authorization is a Policy, not these.
 - [Csrf/](src/Csrf/): `CsrfService` (session token), `EnsureCsrfTokenPipe` (mirrors token to `XSRF-TOKEN` cookie + `X-CSRF-Token` header), `VerifyCsrfTokenPipe` (validates header, rotates after), `VerifyOriginPipe`, `CorsPipe` (same-origin).
 - [Session/](src/Session/): `SessionInterface`, `Session`, `StartSessionPipe`, `DatabaseSessionDriver` (the default store; register your own `SessionHandlerInterface` to replace it), `SessionTransport` (cookie or header).
+- [Testing/](src/Testing/): `TestCase` for app and module tests (a fresh app per test, `ArraySession`, `$usesDatabase` = a rolled-back transaction per test; `request()`, `runPipe()`, `json()`, `statusOf()`, `actingAs()`). `Db` transactions nest as savepoints, so app code's own transactions work inside a test's.
 
 ## Providers, events, CLI
 

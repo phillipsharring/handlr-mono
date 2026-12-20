@@ -78,7 +78,7 @@ final class PingPipe implements Pipe
 
 The front controller is the skeleton's
 [`public/index.php`](https://github.com/phillipsharring/handlr-app/blob/main/backend/public/index.php):
-build a `Router` and `Kernel`, dispatch `Request::fromGlobals()`, send the response.
+build a `Router` and `Kernel`, dispatch the request from `RequestFactory`, send the response.
 
 ### Frontend: HTMX in an existing Vite app
 
