@@ -4,7 +4,7 @@
 target). It co-versions in lockstep with the framework; this file records changes to the
 **skeleton itself**. Full commit-level detail is in git history.
 
-## 0.23.0 (unreleased)
+## 0.23.0
 
 - Every handler and listener declares `handle(HandlerInput $input)` (or a specific input
   class plus `HandlerInput`), with no `array`.

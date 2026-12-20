@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.23.0
+
+Lockstep bump. No functional changes to `handlr-frontend` this release.
+
 ## 0.22.0
 
 ### Changed (breaking)
