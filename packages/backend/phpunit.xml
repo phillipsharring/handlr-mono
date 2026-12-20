@@ -9,6 +9,10 @@
         <testsuite name="Unit">
             <directory>tests/Unit</directory>
         </testsuite>
+        <!-- Real MySQL; skipped without HANDLR_TEST_DB_DSN (see tests/Pest.php). -->
+        <testsuite name="Database">
+            <directory>tests/Database</directory>
+        </testsuite>
     </testsuites>
     <source>
         <include>

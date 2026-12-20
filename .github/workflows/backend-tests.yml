@@ -37,6 +37,23 @@ jobs:
           # still tests our code on the new version.
           - php: '8.6'
             composer-flags: '--ignore-platform-req=php+'
+    # tests/Database runs against this; locally, basic-services' MySQL.
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only-root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -pci-only-root"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      HANDLR_TEST_DB_DSN: 'mysql:host=127.0.0.1;port=3306'
+      HANDLR_TEST_DB_USER: root
+      HANDLR_TEST_DB_PASSWORD: ci-only-root
     defaults:
       run:
         working-directory: packages/backend
@@ -46,7 +63,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: mbstring, pdo, intl
+          extensions: mbstring, pdo, pdo_mysql, pdo_sqlite, intl
           coverage: none
           tools: composer:v2
 
