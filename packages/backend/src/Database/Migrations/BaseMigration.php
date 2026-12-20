@@ -78,7 +78,16 @@ abstract class BaseMigration implements MigrationInterface
     /** Check if an index exists on a table */
     protected function indexExists(string $table, string $index): bool
     {
-        $stmt = $this->db->execute("SHOW INDEX FROM `:t` WHERE Key_name = :k", [':t' => $table, ':k' => $index]);
+        // A table name can't be a bound parameter (`SHOW INDEX FROM :t` fails),
+        // so ask INFORMATION_SCHEMA, the same way columnExists() does.
+        $stmt = $this->db->execute(
+            "SELECT 1 FROM INFORMATION_SCHEMA.STATISTICS
+             WHERE TABLE_SCHEMA = DATABASE()
+               AND TABLE_NAME = :t
+               AND INDEX_NAME = :k
+             LIMIT 1",
+            [':t' => $table, ':k' => $index]
+        );
         return (bool) $stmt->fetchColumn();
     }
 }

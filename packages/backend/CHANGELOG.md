@@ -21,6 +21,12 @@
   passes an array. Narrow them to `HandlerInput` when convenient.
 - The `make:handler` and `make:scaffold` stubs generate `handle(HandlerInput $input)`.
 
+### Fixed
+
+- **`BaseMigration::indexExists()` threw on every call.** It bound the table name as a
+  query parameter (`SHOW INDEX FROM :t`), which MySQL doesn't allow. It now asks
+  `INFORMATION_SCHEMA.STATISTICS`, like `columnExists()`.
+
 ## 0.21.0
 
 ### Added
