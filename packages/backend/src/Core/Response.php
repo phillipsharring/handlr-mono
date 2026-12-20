@@ -91,6 +91,9 @@ class Response
     /** @var string Response body content */
     private string $body = '';
 
+    /** @var array<string, Cookie> Cookies to set, keyed by name, path and domain */
+    private array $cookies = [];
+
     /**
      * Set the HTTP status code.
      *
@@ -150,6 +153,46 @@ class Response
     public function getHeaders(): array
     {
         return $this->headers;
+    }
+
+    /**
+     * Set a cookie when the response is sent.
+     *
+     * Build the cookie with {@see Cookies}, which applies the app's flags (Secure
+     * by environment, HttpOnly, SameSite=Lax). To delete one, pass
+     * `$cookies->forget($name)`. A later cookie with the same name, path and
+     * domain replaces an earlier one.
+     *
+     * @example
+     *     return $response->withCookie($this->cookies->make('remember_token', $token, expires: $at));
+     */
+    public function withCookie(Cookie $cookie): self
+    {
+        $clone = clone $this;
+        $clone->cookies[$cookie->name . "\0" . $cookie->path . "\0" . ($cookie->domain ?? '')] = $cookie;
+        return $clone;
+    }
+
+    /**
+     * The cookies this response will set.
+     *
+     * @return list<Cookie>
+     */
+    public function getCookies(): array
+    {
+        return array_values($this->cookies);
+    }
+
+    /** The cookie this response will set under `$name`, or null. */
+    public function getCookie(string $name): ?Cookie
+    {
+        foreach ($this->cookies as $cookie) {
+            if ($cookie->name === $name) {
+                return $cookie;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -292,15 +335,19 @@ class Response
     /**
      * Send the response to the client.
      *
-     * Outputs the HTTP status code, all headers, and body.
+     * Outputs the HTTP status code, all headers, the cookies, and the body.
      * This should be called once at the end of request handling.
-     * Typically called by the framework, not directly in handlers.
+     * Typically called by the framework, not directly in handlers. The only
+     * place in the framework that calls `setcookie()`.
      */
     public function send(): void
     {
         http_response_code($this->statusCode);
         foreach ($this->headers as $name => $value) {
             header("{$name}: {$value}");
+        }
+        foreach ($this->cookies as $cookie) {
+            setcookie($cookie->name, $cookie->value, $cookie->options());
         }
         echo $this->body;
     }

@@ -37,13 +37,15 @@ class Request
      * @param string $body Raw request body (php://input)
      * @param array<string, mixed> $server Server variables ($_SERVER)
      * @param array<string, string> $headers Request headers
+     * @param array<string, mixed> $cookies Request cookies ($_COOKIE)
      */
     public function __construct(
         private array $query,
         private array $post,
         private string $body,
         private array $server,
-        private array $headers
+        private array $headers,
+        private array $cookies = [],
     ) {
         $this->body = trim($this->body);
         $this->normalizeHeaders();
@@ -75,7 +77,8 @@ class Request
             $_POST,
             file_get_contents('php://input'),
             $_SERVER,
-            getallheaders()
+            getallheaders(),
+            $_COOKIE,
         );
     }
 
@@ -180,6 +183,23 @@ class Request
     public function getHeader(string $name): ?string
     {
         return $this->headers[strtolower($name)] ?? null;
+    }
+
+    /**
+     * Get a cookie the client sent.
+     *
+     * The one place request cookies are read: nothing else in the framework or an
+     * app should touch `$_COOKIE`. A cookie that is missing, empty or not a string
+     * (PHP turns `name[]=x` into an array) is null.
+     *
+     * @example
+     *     $token = $request->cookie('remember_token');
+     */
+    public function cookie(string $name): ?string
+    {
+        $value = $this->cookies[$name] ?? null;
+
+        return is_string($value) && $value !== '' ? $value : null;
     }
 
     /**

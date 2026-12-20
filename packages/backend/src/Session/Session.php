@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Handlr\Session;
 
+use Handlr\Core\Cookies;
 use SessionHandlerInterface;
 
 /**
@@ -87,17 +88,16 @@ use SessionHandlerInterface;
  * }
  * ```
  *
- * ## Session configuration
+ * ## Session cookie flags
  *
- * Configure PHP session settings in php.ini or at runtime before starting:
+ * Given a {@see Cookies}, start() sets the session cookie's flags first:
+ * HttpOnly, SameSite=Lax, path `/`, and Secure everywhere except the `local`
+ * and `testing` environments; and it turns on `session.use_only_cookies`. The
+ * Kernel passes one, so an app doesn't configure these itself. Other settings
+ * (lifetime, gc) still go in php.ini or ini_set() before start():
  *
  * ```php
- * // Before $session->start()
- * ini_set('session.cookie_lifetime', '86400');  // 24 hours
  * ini_set('session.gc_maxlifetime', '86400');
- * ini_set('session.cookie_httponly', '1');
- * ini_set('session.cookie_secure', '1');        // HTTPS only
- * ini_set('session.cookie_samesite', 'Lax');
  * ```
  */
 class Session implements SessionInterface
@@ -111,9 +111,12 @@ class Session implements SessionInterface
      * Create a new session instance.
      *
      * @param SessionHandlerInterface $handler Storage backend (database, files, Redis, etc.)
+     * @param Cookies|null $cookies Sets the session cookie flags in start(); the Kernel passes one
      */
-    public function __construct(SessionHandlerInterface $handler)
-    {
+    public function __construct(
+        SessionHandlerInterface $handler,
+        private readonly ?Cookies $cookies = null,
+    ) {
         session_set_save_handler($handler, true);
     }
 
@@ -134,6 +137,10 @@ class Session implements SessionInterface
     public function start(?string $sessionId = null): void
     {
         if (!$this->started && session_status() === PHP_SESSION_NONE) {
+            if ($this->cookies !== null) {
+                ini_set('session.use_only_cookies', '1');
+                session_set_cookie_params($this->cookies->sessionParams());
+            }
             if ($sessionId !== null && $sessionId !== '') {
                 session_id($sessionId);
             }

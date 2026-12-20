@@ -200,7 +200,10 @@ final class Kernel
             ? $this->container->get(SessionHandlerInterface::class)
             : new DatabaseSessionDriver($this->container->singleton(Db::class));
 
-        $this->container->singleton(SessionInterface::class, new Session($handler));
+        $this->container->singleton(
+            SessionInterface::class,
+            new Session($handler, $this->container->get(Cookies::class)),
+        );
     }
 
     /**
