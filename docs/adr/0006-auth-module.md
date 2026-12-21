@@ -1,6 +1,6 @@
 # ADR 0006: Accounts and sign-in move into a module (`handlr-module-auth`)
 
-- **Status:** Proposed 2026-12-19
+- **Status:** Accepted 2026-12-20 (proposed 2026-12-19; step 1 shipped in 0.24.0)
 - **Date:** 2026-12-19
 - **Deciders:** Phillip Harrington (with Claude)
 - **Relates to:** `0001-combine-graspr-and-handlr.md` (the monorepo and lockstep
@@ -330,12 +330,18 @@ Done, with these differences from the decision above:
 - **Restyling without replacing:** can an app restyle the module's pages through
   Tailwind and its layout alone, or will apps end up turning pages off just to change
   how they look?
-- **Native clients (ADR 0005).** The iOS case: a client with no cookie jar carries its
-  session id in a header, and the session's read/write is abstracted behind a
-  transport. The module's login has to work either way. ADR 0005 and this one can be
-  built in either order; whichever comes second adapts to the first. If this one goes
-  first, the cookie work in step 1 should leave room for a transport rather than
-  settle it.
-- **Roles and permissions tables.** `PermissionService` is in the framework but the
-  tables come from skeleton migrations. This ADR puts the tables in the module; check
-  nothing in the framework assumes an app owns them.
+- **Native clients (ADR 0005), answered 2026-12-20.** ADR 0005's phase 1 is already in
+  the framework: `SessionTransport` (`CookieTransport` by default, `HeaderTransport`,
+  `ChainSessionTransport`), applied by `StartSessionPipe`. The module only talks to
+  `SessionInterface` (`regenerate()`, `set()`, `destroy()`), so its login works over
+  either transport with nothing extra. Step 1 didn't settle the transport:
+  `CookieTransport` still lets PHP write the session cookie, now with the flags from
+  `Cookies`. What's left of 0005 (phase 2: CSRF for a client that isn't ambient) waits
+  for a real native client, and doesn't block the module. The remember-me cookie is
+  browser-only; a header client just doesn't get one.
+- **Roles and permissions tables, answered 2026-12-20.** Nothing in the framework
+  knows them. `PermissionService` reads through `PermissionsProviderInterface`, which
+  the skeleton binds to its own `UserPermissionsQuery` in `AuthServiceProvider`; the
+  four tables (`roles`, `role_user`, `permissions`, `permission_role`) are skeleton
+  migrations. Moving the migrations, the query and the binding into the module is
+  enough.
