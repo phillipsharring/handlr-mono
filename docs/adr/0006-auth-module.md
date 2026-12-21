@@ -316,6 +316,32 @@ Done, with these differences from the decision above:
   one process got no routes; the XSRF-TOKEN cookie went out without Secure behind a
   proxy.
 
+### Step 2, as built (handlr-module-auth 0.1.0, unreleased)
+
+`modules/auth`, 75 tests on the testing kit against MySQL: every flow through its pipes,
+a round trip through the real pipe stacks (session, remember-me, CSRF, login), the
+handler boundary, and the migrations over an empty database, a barebones `users` and a
+0.23 skeleton's schema. Differences from the decision above:
+
+- **Signup rules are `EmailRule`s, not `Precondition`s.** A framework precondition takes
+  its subject in its constructor, so it can't be a service listed in config. The
+  module's checks are switched by `auth.checks`; an app adds its own by extending
+  `EmailRules`. Reserved usernames are a check too, with `auth.reserved_usernames` for
+  extra names.
+- **Switches are maps, not lists** (`'checks' => ['disposable_email' => true]`), because
+  config defaults merge lists index by index and an app couldn't shorten one.
+- **Two extension points the ADR didn't name:** `AuthStatusExtras` (reuselists puts its
+  plan limits on `/api/auth/me`) and `auth.event_cookies` (streamtostory's anonymous
+  stream token reaches the sign-in listeners in the event's `context`, and the pipe
+  clears the cookie).
+- **Verification links are stored hashed**, like reset links. Links mailed before an app
+  adopts the module stop working once.
+- **Email templates stay in the app** (`auth.views`), so mail keeps each app's look.
+- **The `admin` role and `admin.access` permission aren't seeded by the module.** The
+  skeleton's seeder keeps doing it, until the users-admin module.
+- **Routes keep their old paths** (`GET /api/auth/logout`, `POST
+  /api/auth/resend-verification`), so the apps' frontends don't change.
+
 ## Open questions
 
 - **Replacing a module page, deliberately parked.** handlr-build fails loud on a route
