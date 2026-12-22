@@ -1,6 +1,6 @@
 {
     "name": "@phillipsharring/handlr-frontend",
-    "version": "0.25.0",
+    "version": "0.25.1",
     "description": "HTMX + Handlebars + Tailwind frontend framework",
     "homepage": "https://github.com/phillipsharring/handlr-mono/tree/main/packages/frontend",
     "repository": {
