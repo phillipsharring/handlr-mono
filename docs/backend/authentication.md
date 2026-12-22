@@ -84,7 +84,8 @@ ADR 0005.
 
 Logging in is an ordinary handler: check the credentials, then put the user's id in the
 session, where `LoadCurrentUserPipe` finds it on the next request. Logging out destroys
-the session. The skeleton's `App\Auth\Login` and `Logout` folders do exactly this. The
+the session. [handlr-module-auth](https://github.com/phillipsharring/handlr-module-auth),
+which the skeleton uses, does exactly this in its `Login` and `Logout` folders. The
 frontend keeps its own copy of who's logged in and refreshes it when it needs to (see
 [Auth State](/frontend/auth-state)).
 

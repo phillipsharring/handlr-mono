@@ -6,7 +6,7 @@
  * the class of drift that bit paper-doll during bootstrap: stale framework
  * dependency pins, module references that don't resolve, migration files whose
  * class name the runner can't derive, leftover framework-only routes, and the
- * `username` column going missing from the auth trio.
+ * skeleton drifting from handlr-module-auth (missing it, or carrying its own copy).
  *
  * Usage:
  *   node scripts/validate-scaffold.mjs                 # validate packages/app
@@ -149,24 +149,33 @@ function checkRoutes() {
     }
 }
 
-// ── 5. The auth trio all carry `username` ───────────────────────────────────
-function checkUsername() {
-    const targets = [
-        fs.existsSync(path.join(appDir, 'backend', 'migrations'))
-            && fs.readdirSync(path.join(appDir, 'backend', 'migrations')).find((f) => /create_users_table/.test(f))
-            && path.join(appDir, 'backend', 'migrations', fs.readdirSync(path.join(appDir, 'backend', 'migrations')).find((f) => /create_users_table/.test(f))),
-        path.join(appDir, 'backend', 'app', 'Users', 'Domain', 'UserRecord.php'),
-    ].filter(Boolean);
+// ── 5. Sign-in comes from handlr-module-auth ───────────────────────────────
+// Both halves are installed, the provider is listed, the skeleton carries no
+// copy of its own, and the seeded users still set the username the module
+// requires at signup.
+function checkAuthModule() {
+    const composer = JSON.parse(readText(path.join(appDir, 'backend', 'composer.json')));
+    if (!composer.require?.['phillipsharring/handlr-module-auth']) {
+        fail('backend/composer.json does not require phillipsharring/handlr-module-auth');
+    }
+    const pkg = JSON.parse(readText(path.join(appDir, 'frontend', 'package.json')));
+    if (!pkg.dependencies?.['@phillipsharring/handlr-module-auth']) {
+        fail('frontend/package.json does not depend on @phillipsharring/handlr-module-auth');
+    }
 
-    for (const t of targets) {
-        if (!exists(t)) { fail(`expected ${path.relative(appDir, t)} to exist (username check)`); continue; }
-        if (!/username/.test(readText(t))) fail(`${path.relative(appDir, t)} is missing the 'username' column/property`);
+    const config = path.join(appDir, 'backend', 'app', 'config.php');
+    if (exists(config) && !/Handlr\\Module\\Auth\\AuthServiceProvider::class/.test(readText(config))) {
+        fail('backend/app/config.php does not list Handlr\\Module\\Auth\\AuthServiceProvider');
+    }
+
+    for (const stale of ['backend/app/Auth', 'backend/app/Profile', 'frontend/content/pages/login', 'frontend/content/components/auth']) {
+        if (exists(path.join(appDir, stale))) fail(`${stale} exists: sign-in comes from handlr-module-auth now`);
     }
 
     const seedsDir = path.join(appDir, 'backend', 'seeds');
     if (exists(seedsDir)) {
         const hasUsername = fs.readdirSync(seedsDir).some((f) => f.endsWith('.php') && /username/.test(readText(path.join(seedsDir, f))));
-        if (!hasUsername) fail("no seed under backend/seeds/ sets a 'username' — seeded users will break auth");
+        if (!hasUsername) fail("no seed under backend/seeds/ sets a 'username': seeded users can't sign in");
     }
 }
 
@@ -178,7 +187,7 @@ checkDepPins();
 checkModuleRefs();
 checkMigrations();
 checkRoutes();
-checkUsername();
+checkAuthModule();
 
 for (const n of notes) console.log(`  · ${n}`);
 if (errors.length === 0) {

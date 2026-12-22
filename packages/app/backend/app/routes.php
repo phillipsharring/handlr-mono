@@ -8,8 +8,9 @@
  * This file declares the cross-cutting pipe stacks (CORS, session, CSRF, auth)
  * once and exposes them as named JUNCTIONS that service providers can attach
  * routes to. The actual route registrations live in each domain's
- * ServiceProvider::routes() — Auth, Profile, etc. — so adding a new module
- * means dropping a provider into the providers list, not editing this file.
+ * ServiceProvider::routes() (handlr-module-auth's for sign-in and profile), so
+ * adding a module means listing its provider in config.php, not editing this
+ * file. RememberMePipe and CheckBlockedPipe below come from the auth module.
  *
  * Junctions declared here:
  *   - api.basic   → /api with [Cors, VerifyOrigin]
@@ -33,8 +34,6 @@
  * A/B testing — attaches to a junction from its own ServiceProvider.
  */
 
-use App\Auth\CheckBlockedPipe;
-use App\Auth\RememberMePipe;
 use Handlr\Authentication\Pipes\RequireLoginPipe;
 use Handlr\Permissions\Pipes\RequirePermissionPipe;
 use Handlr\Authentication\Pipes\LoadCurrentUserPipe;
@@ -44,6 +43,8 @@ use Handlr\Csrf\CorsPipe;
 use Handlr\Csrf\EnsureCsrfTokenPipe;
 use Handlr\Csrf\VerifyCsrfTokenPipe;
 use Handlr\Csrf\VerifyOriginPipe;
+use Handlr\Module\Auth\CheckBlockedPipe;
+use Handlr\Module\Auth\RememberMe\RememberMePipe;
 use Handlr\Pipes\ViewPipe;
 
 /** @var Router $router */

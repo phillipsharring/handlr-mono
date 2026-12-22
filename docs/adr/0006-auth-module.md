@@ -316,7 +316,7 @@ Done, with these differences from the decision above:
   one process got no routes; the XSRF-TOKEN cookie went out without Secure behind a
   proxy.
 
-### Step 2, as built (handlr-module-auth 0.1.0, unreleased)
+### Step 2, as built (handlr-module-auth 0.1.0)
 
 `modules/auth`, 75 tests on the testing kit against MySQL: every flow through its pipes,
 a round trip through the real pipe stacks (session, remember-me, CSRF, login), the
@@ -342,6 +342,24 @@ handler boundary, and the migrations over an empty database, a barebones `users`
   skeleton's seeder keeps doing it, until the users-admin module.
 - **Routes keep their old paths** (`GET /api/auth/logout`, `POST
   /api/auth/resend-verification`), so the apps' frontends don't change.
+
+### Step 3, as built (skeleton 0.25.1)
+
+The skeleton requires the module (both halves) and lists its provider; `app/Auth`,
+`app/Profile` and its auth pages and components are gone. Differences from the
+decision above:
+
+- **The skeleton keeps two migrations:** `sessions` (the framework's session driver
+  needs it with or without the module) and `users` with only an id and timestamps. The
+  module's migrations add everything else.
+- **The admin pages stay in the skeleton**, and so do the seeds for the `admin` role,
+  `admin.access` and the two sample users (now through the module's table classes),
+  until step 5. `app/Users/BlockUser` stays with them; it was never routed.
+- **The framework's seeder built tables with `new`**, so it couldn't seed the module's
+  `UsersTable`, which takes its config. Fixed in handlr-backend 0.25.1: the seeder
+  builds them with the container.
+- **`app.name` and `app.url`** are in the skeleton's config now. The old code fell back
+  to `http://localhost:5173` when `app.url` was missing; the module doesn't guess.
 
 ## Open questions
 

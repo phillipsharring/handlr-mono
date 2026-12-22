@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use App\Auth\Data\RolesTable;
-use App\Auth\Data\PermissionsTable;
-use App\Auth\Data\PermissionRoleTable;
-use App\Auth\Data\RoleUserTable;
+use Handlr\Module\Auth\Permissions\Data\PermissionRoleTable;
+use Handlr\Module\Auth\Permissions\Data\PermissionsTable;
+use Handlr\Module\Auth\Permissions\Data\RolesTable;
+use Handlr\Module\Auth\Permissions\Data\RoleUserTable;
 
 return [
     RolesTable::class => [

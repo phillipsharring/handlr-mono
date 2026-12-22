@@ -204,8 +204,7 @@ class WidgetsServiceProvider extends ServiceProvider
 
 ```php
 'providers' => [
-    App\Auth\AuthServiceProvider::class,
-    App\Profile\ProfileServiceProvider::class,
+    Handlr\Module\Auth\AuthServiceProvider::class,
     App\Widgets\WidgetsServiceProvider::class,
 ],
 ```

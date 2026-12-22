@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Users\Data\UsersTable;
+use Handlr\Module\Auth\Users\UsersTable;
 
 return [
     UsersTable::class => [

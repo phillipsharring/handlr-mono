@@ -22,7 +22,8 @@
  * ```
  *
  * @return array{
- *     app: array{env: string, debug: bool, trusted_proxy_hops: int},
+ *     app: array{name: string, url: string, env: string, debug: bool, trusted_proxy_hops: int, providers: list<class-string>},
+ *     auth: array<string, mixed>,
  *     database: array{dsn: string, user: string, password: string, options: array}
  * }
  */
@@ -31,6 +32,9 @@ return [
         // Both fail closed: no APP_ENV means production, and debug output
         // (exception details on a 500) never shows in production, even with
         // APP_DEBUG=true. See Handlr\Config\Environment.
+        'name' => $_ENV['APP_NAME'] ?? 'My Handlr App',
+        // Where the frontend is served; links in email (verify, reset) start here.
+        'url' => $_ENV['APP_URL'] ?? 'http://localhost:5173',
         'env' => $_ENV['APP_ENV'] ?? 'production',
         'debug' => ($_ENV['APP_DEBUG'] ?? 'false') === 'true',
         // How many proxies stand in front of the app (CloudFront: 1; CloudFront
@@ -42,9 +46,17 @@ return [
         // register() phase runs in declared order, then every boot() runs in
         // declared order. To disable a module, comment its provider out.
         'providers' => [
-            App\Auth\AuthServiceProvider::class,
-            App\Profile\ProfileServiceProvider::class,
+            // Accounts and sign-in: signup, login, remember-me, password
+            // reset, email verification, profile. Its settings go under
+            // `auth` below; see the module's README.
+            Handlr\Module\Auth\AuthServiceProvider::class,
         ],
+    ],
+    // handlr-module-auth: set only what you change. Every key, with its
+    // default, is in Handlr\Module\Auth\AuthConfig::DEFAULTS.
+    'auth' => [
+        // 'redirect_after_login' => '/',
+        // 'signup' => ['username_required' => true, 'send_verification' => true],
     ],
     'mail' => [
         'transport' => $_ENV['MAIL_TRANSPORT'] ?? 'smtp',

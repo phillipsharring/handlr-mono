@@ -856,9 +856,9 @@ And the app is the list of its providers. Turning a feature on or off is one lin
 ```php
 // backend/app/config.php
 'providers' => [
-    App\Auth\AuthServiceProvider::class,
     App\Checklists\ChecklistsServiceProvider::class,
-    // the A/B testing module: same shape, installed as a package
+    // modules: same shape, installed as packages
+    Handlr\Module\Auth\AuthServiceProvider::class,
     Handlr\Module\Ab\AbServiceProvider::class,
 ],
 ```

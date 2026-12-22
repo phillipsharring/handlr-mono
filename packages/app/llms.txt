@@ -166,12 +166,13 @@ Handlebars `<template>`; auth-gated content uses `data-requires-auth` +
 
 ## Worked examples to learn from
 
-The best references are the domains this skeleton ships with — read them, they follow
-every convention above:
-
-- **`app/Auth/`** — login, signup, password reset, email verification, RBAC. Shows the
-  domain layout at scale (`Data/`, `Domain/`, feature folders, `Listeners/`, events).
-- **`app/Profile/`** — a smaller domain: pipes + handlers + one input + a provider.
+Sign-in (login, signup, password reset, email verification, profile, roles and
+permissions) comes from handlr-module-auth, a package, not code in `app/`. Its source
+is a worked example of the conventions above at scale: read it in
+`backend/vendor/phillipsharring/handlr-module-auth/app/` (feature folders, `Data/`,
+events and listeners, a service provider, config defaults, validation rules from
+`namespaces()`). Configure it under `auth` in `app/config.php`; its README lists the
+settings and hooks.
 
 When in doubt, mirror those and the routing/authorization patterns in the
 [docs](https://handlr.dev/) and the [backend llms.txt](backend/vendor/phillipsharring/handlr-backend/llms.txt).

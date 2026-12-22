@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Users\BlockUser;
 
-use App\Users\Data\UsersTable;
 use App\Users\Inputs\UserInput;
 use Handlr\Api\Presenter;
 use Handlr\Core\Request;
 use Handlr\Core\Response;
 use Handlr\Handlers\ValidatedInputFactory;
+use Handlr\Module\Auth\Users\UsersTable;
 use Handlr\Pipes\Pipe;
 
 class PatchBlockUser implements Pipe

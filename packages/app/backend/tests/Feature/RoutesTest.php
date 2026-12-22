@@ -20,22 +20,6 @@ declare(strict_types=1);
  * collide.
  */
 
-use App\Auth\AuthServiceProvider;
-use App\Auth\CheckBlockedPipe;
-use App\Auth\EmailVerification\GetVerifyEmail;
-use App\Auth\EmailVerification\PostResendVerification;
-use App\Auth\GetAuthStatus;
-use App\Auth\Login\PostLoginAttempt;
-use App\Auth\Logout\GetLogout;
-use App\Auth\PasswordReset\PostForgotPassword;
-use App\Auth\PasswordReset\PostResetPassword;
-use App\Auth\RememberMePipe;
-use App\Auth\Signup\PostSignup;
-use App\Profile\GetProfilePipe;
-use App\Profile\PatchUpdateEmail;
-use App\Profile\PatchUpdatePassword;
-use App\Profile\PatchUpdateUsername;
-use App\Profile\ProfileServiceProvider;
 use Handlr\Authentication\Pipes\RequireLoginPipe;
 use Handlr\Authentication\Pipes\LoadCurrentUserPipe;
 use Handlr\Session\StartSessionPipe;
@@ -45,6 +29,23 @@ use Handlr\Csrf\CorsPipe;
 use Handlr\Csrf\EnsureCsrfTokenPipe;
 use Handlr\Csrf\VerifyCsrfTokenPipe;
 use Handlr\Csrf\VerifyOriginPipe;
+use Handlr\Module\Auth\AuthServiceProvider;
+use Handlr\Module\Auth\CheckBlockedPipe;
+use Handlr\Module\Auth\EmailVerification\GetVerifyEmail;
+use Handlr\Module\Auth\EmailVerification\PostResendVerification;
+use Handlr\Module\Auth\Login\PostLoginAttempt;
+use Handlr\Module\Auth\Logout\GetLogout;
+use Handlr\Module\Auth\PasswordReset\PostForgotPassword;
+use Handlr\Module\Auth\PasswordReset\PostResetPassword;
+use Handlr\Module\Auth\Profile\GetProfile;
+use Handlr\Module\Auth\Profile\PatchUpdateEmail;
+use Handlr\Module\Auth\Profile\PatchUpdateName;
+use Handlr\Module\Auth\Profile\PatchUpdatePassword;
+use Handlr\Module\Auth\Profile\PatchUpdateUsername;
+use Handlr\Module\Auth\RememberMe\RememberMePipe;
+use Handlr\Module\Auth\Signup\PostSignup;
+use Handlr\Module\Auth\Status\GetAuthStatus;
+use Handlr\Module\Auth\Status\GetPublicConfig;
 
 require_once dirname(__DIR__, 1) . '/../bootstrap.php';
 
@@ -135,7 +136,8 @@ beforeEach(function () {
 
 const EXPECTED_API_ROUTES = [
     // [method, path, pipe-stack, owning origin]
-    ['GET',   '/api/auth/me',                  [...STACK_SESSION_FULL, GetAuthStatus::class],          AuthServiceProvider::class],
+    ['GET',   '/api/config/public',            [...STACK_SESSION_FULL, GetPublicConfig::class],       AuthServiceProvider::class],
+    ['GET',   '/api/auth/me',                  [...STACK_SESSION_FULL, GetAuthStatus::class],         AuthServiceProvider::class],
     ['POST',  '/api/auth/login',               [...STACK_SESSION_FULL, PostLoginAttempt::class],      AuthServiceProvider::class],
     ['POST',  '/api/auth/signup',              [...STACK_SESSION_FULL, PostSignup::class],            AuthServiceProvider::class],
     ['GET',   '/api/auth/logout',              [...STACK_SESSION_FULL, GetLogout::class],             AuthServiceProvider::class],
@@ -143,10 +145,11 @@ const EXPECTED_API_ROUTES = [
     ['POST',  '/api/auth/reset-password',      [...STACK_SESSION_FULL, PostResetPassword::class],     AuthServiceProvider::class],
     ['GET',   '/api/auth/verify-email',        [...STACK_SESSION_FULL, GetVerifyEmail::class],        AuthServiceProvider::class],
     ['POST',  '/api/auth/resend-verification', [...STACK_AUTHED,       PostResendVerification::class], AuthServiceProvider::class],
-    ['GET',   '/api/profile',                  [...STACK_AUTHED,       GetProfilePipe::class],         ProfileServiceProvider::class],
-    ['PATCH', '/api/profile/username',         [...STACK_AUTHED,       PatchUpdateUsername::class],   ProfileServiceProvider::class],
-    ['PATCH', '/api/profile/email',            [...STACK_AUTHED,       PatchUpdateEmail::class],      ProfileServiceProvider::class],
-    ['PATCH', '/api/profile/password',         [...STACK_AUTHED,       PatchUpdatePassword::class],   ProfileServiceProvider::class],
+    ['GET',   '/api/profile',                  [...STACK_AUTHED,       GetProfile::class],            AuthServiceProvider::class],
+    ['PATCH', '/api/profile/name',             [...STACK_AUTHED,       PatchUpdateName::class],       AuthServiceProvider::class],
+    ['PATCH', '/api/profile/username',         [...STACK_AUTHED,       PatchUpdateUsername::class],   AuthServiceProvider::class],
+    ['PATCH', '/api/profile/email',            [...STACK_AUTHED,       PatchUpdateEmail::class],      AuthServiceProvider::class],
+    ['PATCH', '/api/profile/password',         [...STACK_AUTHED,       PatchUpdatePassword::class],   AuthServiceProvider::class],
 ];
 
 // ── Tests ──

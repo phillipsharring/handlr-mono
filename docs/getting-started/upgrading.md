@@ -27,6 +27,49 @@ you're moving to.
 
 The searches below use `rg` (ripgrep), run from the app's root. `grep -rn` works too.
 
+## 0.25
+
+Backend only. Validation rules and sanitizers are found through service providers
+(ADR 0007), and the `Validator` keeps no state. Inputs that use `runValidation()` and
+`$this->sanitized()` don't change.
+
+### Required
+
+**The factories are gone, and `Validator` takes two arguments.** Anything that builds
+a `Validator` by hand, or uses `RuleValidatorFactory` or `SanitizerFactory`, gets the
+`Validator` from the container instead (tests:
+`new Validator(new NamespaceResolver(), new Container())`).
+
+```bash
+rg -n 'new Validator\(|RuleValidatorFactory|SanitizerFactory' backend
+```
+
+**`Validator::validate()` returns a `ValidationResult`.** Code that called
+`$validator->errors()`, `->sanitized()` or `->isValid()` afterwards reads them from the
+result.
+
+```bash
+rg -n '\$validator->(errors|sanitized|isValid)\(' backend
+```
+
+**A custom rule class** moves to a namespace a provider declares in `namespaces()`
+(`['rules' => ['App\\Validation\\Rules\\']]`), implements `sanitizer()` (extending
+`BaseRule` gives you `null`), and can't share a name with a framework rule.
+
+### Check
+
+**`unique` and `exists`** take `'unique|users,email'` (table, then column). They never
+worked before, so an app that relied on them was relying on a check that didn't run.
+
+```bash
+rg -n "'(unique|exists)" backend/app
+```
+
+**Rules after a sanitizing rule keep its value.** In `['string|trim', 'in|a,b']` the
+value comes out trimmed now; before, it came out raw.
+
+**`$this->sanitized()` before `runValidation()` throws** instead of returning null.
+
 ## 0.24
 
 Backend only. Cookies and the client IP move into the framework, there's a testing kit,

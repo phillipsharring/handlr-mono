@@ -4,7 +4,28 @@
 target). It co-versions in lockstep with the framework; this file records changes to the
 **skeleton itself**. Full commit-level detail is in git history.
 
-## 0.24.0 (unreleased)
+## 0.25.1 (unreleased)
+
+Sign-in comes from [handlr-module-auth](https://github.com/phillipsharring/handlr-module-auth)
+(ADR 0006, step 3). A new app gets the auth code by version, not by copy.
+
+- **Backend:** requires `phillipsharring/handlr-module-auth` and lists its
+  `AuthServiceProvider`. `app/Auth/`, `app/Profile/` and most of `app/Users/` are gone;
+  `routes.php` takes `RememberMePipe` and `CheckBlockedPipe` from the module.
+- **Migrations:** the skeleton keeps `sessions` and a barebones `users` (id and
+  timestamps). The module's migrations add the sign-in columns and the other tables.
+- **Config:** `app.name` and `app.url` (`APP_NAME`, `APP_URL`), which the module uses in
+  email links, and an `auth` section for the module's settings.
+- **Seeds** use the module's table classes; the `admin` role and `admin.access` are still
+  seeded here.
+- **Frontend:** depends on `@phillipsharring/handlr-module-auth` and lists `auth` in
+  `site.config.js`; the login, signup, forgot-password, reset-password, verify-email and
+  profile pages and the `auth/` components come from it. The admin pages stay.
+- **Tests:** `AuthFlowTest` is gone (the module tests its own flows);
+  `tests/Feature/Auth/SignInTest.php` checks that the skeleton's schema works with it.
+  `HandlerBoundaryTest` skips its "finds handlers" check while `app/` has none.
+
+## 0.24.0
 
 - **`handlrApp()` replaces `handlr_app()`** in `bootstrap.php`. It returns a
   `Handlr\Core\Application` (`->container`, `->config`, `->registry`, `->root`) and builds

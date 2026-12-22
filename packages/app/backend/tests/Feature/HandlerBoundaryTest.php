@@ -17,10 +17,10 @@ declare(strict_types=1);
  * the source itself for superglobals and header/cookie/session functions.
  */
 
-use App\Auth\AuthCookies;
 use Handlr\Core\Request;
 use Handlr\Core\Response;
 use Handlr\Handlers\Handler;
+use Handlr\Module\Auth\RememberMe\AuthCookies;
 use Handlr\Session\SessionInterface;
 
 const BOUNDARY_FORBIDDEN_TYPES = [
@@ -116,7 +116,13 @@ function boundaryViolations(string $class, string $path): array
 }
 
 it('finds the handlers it checks', function () {
-    expect(count(boundaryHandlers()))->toBeGreaterThan(5);
+    // The skeleton's own app/ has no handlers yet (sign-in comes from
+    // handlr-module-auth, which checks its own). Once yours does, this makes
+    // sure the scan is finding them.
+    if (boundaryHandlers() === []) {
+        $this->markTestSkipped('No handlers in app/ yet.');
+    }
+    expect(boundaryHandlers())->not->toBeEmpty();
 });
 
 it('keeps every handler and listener below HTTP', function () {
