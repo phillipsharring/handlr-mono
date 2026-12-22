@@ -1,6 +1,15 @@
 # Changelog
 
-## 0.25.0 (unreleased)
+## 0.25.1 (unreleased)
+
+### Fixed
+
+- **The seeder builds table classes with the container.** It used `new $table($db)`, so
+  a table that asks for more than the database (handlr-module-auth's `UsersTable` takes
+  its config) couldn't be seeded. `new Seeder($db, $container)`; `scripts/seed.php`
+  passes the app's container.
+
+## 0.25.0
 
 ### Added
 
@@ -43,7 +52,7 @@
   `Db`. The error message no longer repeats the value.
 - `min` no longer throws "Sanitizer for min not found" after a value passes.
 
-## 0.24.0 (unreleased)
+## 0.24.0
 
 Groundwork for `handlr-module-auth` (ADR 0006, step 1): cookies and the client IP move
 into the framework, the testing kit lands, and the last statics around bootstrapping go.

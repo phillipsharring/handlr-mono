@@ -185,7 +185,7 @@ class SeedCommand extends Command
             }
         }
 
-        $seeder = new Seeder($db);
+        $seeder = new Seeder($db, $container);
 
         // Collect all seed data first. Two files that seed the same table both
         // keep their rows.

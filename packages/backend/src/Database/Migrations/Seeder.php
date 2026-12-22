@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Handlr\Database\Migrations;
 
+use Handlr\Core\Container\ContainerInterface;
 use Handlr\Database\DbInterface;
 use Handlr\Database\Record;
 use Handlr\Database\Table;
@@ -19,7 +20,7 @@ use RuntimeException;
  * ## Basic Usage
  *
  * ```php
- * $seeder = new Seeder($db);
+ * $seeder = new Seeder($db, $container);
  *
  * $seeder->seed([
  *     UsersTable::class => [
@@ -60,12 +61,14 @@ use RuntimeException;
  */
 class Seeder
 {
-    protected DbInterface $db;
-
-    public function __construct(DbInterface $db)
-    {
-        $this->db = $db;
-    }
+    /**
+     * Table classes are built by the container, so a table that asks for more
+     * than the database (a module's UsersTable takes its config) can be seeded.
+     */
+    public function __construct(
+        protected DbInterface $db,
+        private readonly ContainerInterface $container,
+    ) {}
 
     /**
      * Seed data from an array.
@@ -120,7 +123,7 @@ class Seeder
                 }
 
                 /** @var Table $table */
-                $table = new $tableClass($this->db);
+                $table = $this->table($tableClass);
                 $tableName = $this->getTableName($table);
 
                 $this->db->execute("TRUNCATE TABLE `{$tableName}`");
@@ -146,7 +149,7 @@ class Seeder
         string|int|null $parentId = null
     ): int {
         /** @var Table $table */
-        $table = new $tableClass($this->db);
+        $table = $this->table($tableClass);
         $recordClass = $this->getRecordClass($table);
         $tableName = $this->getTableName($table);
 
@@ -214,6 +217,18 @@ class Seeder
     /**
      * Get the table name from a table instance.
      */
+
+    /** @param class-string<Table> $tableClass */
+    private function table(string $tableClass): Table
+    {
+        $table = $this->container->get($tableClass);
+        if (!$table instanceof Table) {
+            throw new InvalidArgumentException("{$tableClass} must extend " . Table::class);
+        }
+
+        return $table;
+    }
+
     protected function getTableName(Table $table): string
     {
         $reflection = new \ReflectionClass($table);
@@ -311,7 +326,7 @@ class Seeder
             }
 
             /** @var Table $table */
-            $table = new $tableClass($this->db);
+            $table = $this->table($tableClass);
             $tableName = $this->getTableName($table);
 
             // Detect UUID columns from the record class
