@@ -15,6 +15,11 @@ namespace Handlr\Validation\Rules;
  */
 class FloatRule extends BaseRule
 {
+    public function sanitizer(): ?string
+    {
+        return 'float';
+    }
+
     public function validate($value, array $ruleArgs = [], array $data = []): bool
     {
         $isValid = true;

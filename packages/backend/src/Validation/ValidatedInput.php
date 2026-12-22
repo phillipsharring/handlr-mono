@@ -53,7 +53,7 @@ abstract class ValidatedInput implements HandlerInput
      */
     protected function sanitized(string $field): mixed
     {
-        return $this->getValidator()->sanitized($field);
+        return $this->validationResult()->sanitized($field);
     }
 
     protected function getValidator(): Validator

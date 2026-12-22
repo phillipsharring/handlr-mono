@@ -5,9 +5,9 @@ declare(strict_types=1);
 use Handlr\Handlers\ValidatedInputFactory;
 use Handlr\Handlers\HandlerInput;
 use Handlr\Core\Request;
+use Handlr\Core\Container\Container;
+use Handlr\Core\NamespaceResolver;
 use Handlr\Validation\Validator;
-use Handlr\Validation\Rules\RuleValidatorFactory;
-use Handlr\Validation\Sanitizers\SanitizerFactory;
 
 /**
  * Captures the merged data it was constructed with and exposes a
@@ -30,7 +30,7 @@ class SpyInput implements HandlerInput
 
 function makeFactory(): ValidatedInputFactory
 {
-    return new ValidatedInputFactory(new Validator(new RuleValidatorFactory(), new SanitizerFactory()));
+    return new ValidatedInputFactory(new Validator(new NamespaceResolver(), new Container()));
 }
 
 /** createMock is protected, so the Request stub must be built inside the test closure. */

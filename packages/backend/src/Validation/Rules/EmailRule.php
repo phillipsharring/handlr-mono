@@ -11,6 +11,11 @@ namespace Handlr\Validation\Rules;
  */
 class EmailRule extends BaseRule
 {
+    public function sanitizer(): ?string
+    {
+        return 'email';
+    }
+
     public function validate($value, array $ruleArgs = [], array $data = []): bool
     {
         $email = trim($value);

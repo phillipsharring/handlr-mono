@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use Handlr\Handlers\HandlerInput;
-use Handlr\Validation\Rules\RuleValidatorFactory;
-use Handlr\Validation\Sanitizers\SanitizerFactory;
 use Handlr\Validation\ValidatedInput;
+use Handlr\Core\Container\Container;
+use Handlr\Core\NamespaceResolver;
 use Handlr\Validation\Validator;
 
 final class ValidatedInputTestInput extends ValidatedInput
@@ -30,7 +30,7 @@ final class ValidatedInputTestInput extends ValidatedInput
 
 function validatedInputValidator(): Validator
 {
-    return new Validator(new RuleValidatorFactory(), new SanitizerFactory());
+    return new Validator(new NamespaceResolver(), new Container());
 }
 
 it('is a HandlerInput with the standard constructor', function () {

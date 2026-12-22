@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.25.0 (unreleased)
+
+### Added
+
+- **Your own validation rules and sanitizers** (ADR 0007). A service provider declares
+  where to find them with `namespaces()`: `['rules' => ['App\\Validation\\Rules\\']]`.
+  `not_disposable` in a rules string is then `NotDisposableRule` in any declared
+  namespace, built by the container (so it can take services). A name found in two
+  namespaces, the framework's included, is an error: you add rules, never replace one.
+- **`NamespaceResolver`**, which does that lookup (kind and name in, class name out). The
+  registry binds it when providers register.
+- **`ValidationResult`**: `isValid()`, `errors()`, `sanitized()`.
+- **`RuleValidator::sanitizer()`**: a rule names the sanitizer to run after it passes,
+  or `null` (the `BaseRule` default) for none.
+
+### Changed
+
+- **`Validator::validate()` returns a `ValidationResult`** and the `Validator` keeps no
+  state. Before, one `Validator` collected the errors and values of every validation it
+  ran, so two inputs built in one request saw each other's. `Validator::errors()`,
+  `sanitized()` and `isValid()` are gone; inputs using `runValidation()` and
+  `$this->sanitized()` need no change.
+- **`new Validator(NamespaceResolver, ContainerInterface)`**, both required. Get it from
+  the container.
+- **A rule with no sanitizer keeps the value an earlier rule cleaned.** In
+  `['string|trim', 'in|a,b']`, the value used to come out untrimmed.
+- `$this->sanitized()` in a `ValidatedInput` (or `ValidatesRules`) throws when called
+  before `runValidation()`, rather than returning null.
+
+### Removed
+
+- **`RuleValidatorFactory` and `SanitizerFactory`.** The `Validator` asks the
+  `NamespaceResolver` for the class and the container for the instance. Neither falls
+  back to an empty `new Container()` any more.
+
+### Fixed
+
+- **`unique` and `exists` work.** They read `'unique|users,email'` wrongly and threw
+  once a value passed (there's no sanitizer for them); they now take the table and then
+  the column, quote both, and use the app's `DbInterface` connection rather than a new
+  `Db`. The error message no longer repeats the value.
+- `min` no longer throws "Sanitizer for min not found" after a value passes.
+
 ## 0.24.0 (unreleased)
 
 Groundwork for `handlr-module-auth` (ADR 0006, step 1): cookies and the client IP move

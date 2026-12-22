@@ -13,6 +13,11 @@ namespace Handlr\Validation\Rules;
  */
 class UuidRule extends BaseRule
 {
+    public function sanitizer(): ?string
+    {
+        return 'string';
+    }
+
     // Canonical hyphenated UUID, any RFC4122 version (1-8) + correct variant.
     private const REGEX = '/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i';
 

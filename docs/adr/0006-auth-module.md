@@ -323,11 +323,12 @@ a round trip through the real pipe stacks (session, remember-me, CSRF, login), t
 handler boundary, and the migrations over an empty database, a barebones `users` and a
 0.23 skeleton's schema. Differences from the decision above:
 
-- **Signup rules are `EmailRule`s, not `Precondition`s.** A framework precondition takes
-  its subject in its constructor, so it can't be a service listed in config. The
-  module's checks are switched by `auth.checks`; an app adds its own by extending
-  `EmailRules`. Reserved usernames are a check too, with `auth.reserved_usernames` for
-  extra names.
+- **Signup checks are validation rules, not `Precondition`s** (`not_disposable`,
+  `not_dot_padded_gmail`, `username`, `not_reserved`), found through the provider's
+  `namespaces()` (ADR 0007, handlr-backend 0.25). A precondition takes its subject in
+  its constructor, so it can't be a service listed in config. Each rule is switched by
+  `auth.checks`; `auth.reserved_usernames` adds names. A first version had its own
+  `EmailRule` interface beside the validator; ADR 0007 replaced it before release.
 - **Switches are maps, not lists** (`'checks' => ['disposable_email' => true]`), because
   config defaults merge lists index by index and an app couldn't shorten one.
 - **Two extension points the ADR didn't name:** `AuthStatusExtras` (reuselists puts its

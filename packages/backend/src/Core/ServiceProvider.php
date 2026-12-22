@@ -143,6 +143,24 @@ abstract class ServiceProvider
     }
 
     /**
+     * Namespaces to search for classes found by name, by kind. Only namespaces:
+     * Composer's PSR-4 autoloading maps them to files. See NamespaceResolver.
+     *
+     * ```php
+     * return ['rules' => ['Handlr\\Module\\Auth\\Validation\\Rules\\']];
+     * ```
+     *
+     * A name found in two namespaces (the framework's included) is an error, so a
+     * provider adds rules and sanitizers; it never replaces one.
+     *
+     * @return array<string, list<string>> kind ('rules', 'sanitizers') => namespaces
+     */
+    public function namespaces(): array
+    {
+        return [];
+    }
+
+    /**
      * Default config values to merge underneath the app config.
      *
      * Defaults are filled in for keys the app config does not set; the app

@@ -86,12 +86,17 @@ final class ServiceProviderRegistry
 
     /**
      * Run `register()` on every provider. Idempotent.
+     *
+     * First binds the NamespaceResolver, built from every provider's
+     * `namespaces()`, so it's there for anything register() resolves.
      */
     public function registerAll(): void
     {
         if ($this->registered) {
             return;
         }
+
+        $this->container->singleton(NamespaceResolver::class, new NamespaceResolver($this->namespaces()));
 
         foreach ($this->providers as $provider) {
             $provider->register();
@@ -103,7 +108,7 @@ final class ServiceProviderRegistry
     /**
      * Run `boot()` on every provider. Idempotent.
      *
-     * Throws if called before `registerAll()` — boot() may resolve services
+     * Throws if called before `registerAll()`: boot() may resolve services
      * other providers bound during register().
      */
     public function bootAll(): void
@@ -170,6 +175,29 @@ final class ServiceProviderRegistry
                 $router->popOrigin();
             }
         }
+    }
+
+    /**
+     * Every provider's `namespaces()`, merged by kind, in provider order.
+     *
+     * @return array<string, list<string>>
+     */
+    public function namespaces(): array
+    {
+        $namespaces = [];
+        foreach ($this->providers as $provider) {
+            foreach ($provider->namespaces() as $kind => $list) {
+                if (!is_array($list)) {
+                    throw new InvalidArgumentException(
+                        $provider::class . "::namespaces() must give a list of namespaces for '{$kind}'."
+                    );
+                }
+                foreach ($list as $namespace) {
+                    $namespaces[$kind][] = $namespace;
+                }
+            }
+        }
+        return $namespaces;
     }
 
     /**

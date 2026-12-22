@@ -14,6 +14,11 @@ namespace Handlr\Validation\Rules;
  */
 class BoolRule extends BaseRule
 {
+    public function sanitizer(): ?string
+    {
+        return 'bool';
+    }
+
     public function validate($value, array $ruleArgs = [], array $data = []): bool
     {
         // Native booleans are valid, of course

@@ -35,6 +35,12 @@ abstract class BaseRule implements RuleValidator
     /** Errors for other fields (rare, used by rules like 'confirmed') */
     protected array $otherFieldErrors = [];
 
+    /** No sanitizer: a value that passes is left as it is. Override to name one. */
+    public function sanitizer(): ?string
+    {
+        return null;
+    }
+
     public function setField(string $field): self
     {
         $this->field = $field;

@@ -11,7 +11,7 @@ happen right now?" ([Preconditions](./preconditions)).
 
 The `Validator` (`src/Validation/Validator.php`) checks and sanitizes raw input
 against a rule set, then hands your handler a clean, typed shape. It runs in the pipe
-layer, before the handler — so a handler never sees unvalidated data.
+layer, before the handler, so a handler never sees unvalidated data.
 
 ## Rule syntax
 
@@ -36,7 +36,7 @@ the arguments:
 | `'string\|trim,max:120'` | `string` | `trim` (a flag), `max` = 120 |
 | `'int\|min:0'` | `int` | `min` = 0 |
 | `'in\|admin,editor,viewer'` | `in` | the allowed values |
-| `'exists\|users,id'` | `exists` | table `users`, column `id` |
+| `'exists\|users,id'` | `exists` | table `users`, then column `id` |
 
 An argument with a colon is a named value (`max:120`); one without is a flag or a plain
 value (`trim`, `admin`).
@@ -52,26 +52,22 @@ match `password_confirmation`.
 ## Running it
 
 ```php
-// bool
-$validator->validate($data, $rules);
+$result = $validator->validate($data, $rules);   // a ValidationResult
 
-// bool
-$validator->isValid();
-
-// ['field' => ['message', ...]]
-$validator->errors();
-
-// the cleaned value
-$validator->sanitized('email');
-
-// all cleaned values
-$validator->sanitized();
+$result->isValid();            // bool
+$result->errors();             // ['field' => 'message', ...]
+$result->sanitized('email');   // the cleaned value
+$result->sanitized();          // all cleaned values
 ```
 
-After a value passes a rule, it's **sanitized** to match that rule: `int` casts to an
-int, `email` strips characters an email can't hold, and `string|trim` trims. Strings are
-only trimmed when you ask with `trim`. A few rules leave the value as it is (`required`,
-`confirmed`, `date`, `array`, `in`, `json`). `sanitized()` returns the cleaned values.
+The `Validator` keeps nothing between calls: each `validate()` returns its own
+result, so one validator serves every input in a request.
+
+After a value passes a rule, it's **sanitized** the way that rule says: `int` casts to
+an int, `email` strips characters an email can't hold, and `string|trim` trims. Strings
+are only trimmed when you ask with `trim`. Rules with no sanitizer (`required`,
+`confirmed`, `date`, `array`, `in`, `json`, `min`, `exists`, `unique`) leave the value
+as an earlier rule cleaned it: in `['string|trim', 'in|a,b']`, the value stays trimmed.
 
 ## `nullable` and defaults
 
@@ -101,7 +97,44 @@ only trimmed when you ask with `trim`. A few rules leave the value as it is (`re
 | `min` | numeric minimum: `min\|5` |
 | `confirmed` | matches `{field}_confirmation` |
 | `uuid` / `uuid7` | a UUID (v7) |
-| `exists` / `unique` | the value is / isn't already in a table column: `unique\|users,email` |
+| `exists` / `unique` | the value is / isn't already in a table column: `unique\|users,email` (table, then column) |
+
+## Writing a rule
+
+A rule is any class that implements `RuleValidator`. Extending `BaseRule` is the short
+way: it fills in everything but `validate()`. Its name in a rules string is the class name
+without `Rule`, in snake_case: `NotDisposableRule` is `not_disposable`.
+
+Rules don't need to build on each other. Each one checks one thing, and a field stacks
+them: `['required', 'email', 'not_disposable', 'unique|users,email']` runs them in order
+and stops at the first that fails.
+
+```php
+namespace App\Validation\Rules;
+
+use Handlr\Validation\Rules\BaseRule;
+
+final class NotDisposableRule extends BaseRule
+{
+    public function __construct(private readonly DisposableDomains $domains) {}
+
+    public function validate(mixed $value, array $ruleArgs, array $data = []): bool
+    {
+        if ($this->domains->contains((string)$value)) {
+            $this->errorMessage = 'Please use an address that will still work next week.';
+            return false;
+        }
+        return true;
+    }
+}
+```
+
+- The container builds it, so the constructor can ask for services.
+- `$data` is the whole input, for rules that compare fields.
+- `sanitizer()` names the sanitizer to run after it passes (`'string'`); the default,
+  `null`, runs none.
+- The validator finds it once its namespace is declared in a service provider:
+  [Your own rules and sanitizers](./service-providers#your-own-rules-and-sanitizers).
 
 ## In a HandlerInput
 
@@ -135,7 +168,7 @@ the values in, and it takes them from `sanitized()`, not from the raw request da
 `trim`. A handler only ever sees values that passed their rules.
 
 A field with no rules, like a checkbox, can still be read from the raw data in
-`$this->body`. `ValidatedInput` also gives you `has(string $field)` — useful for **partial updates**
+`$this->body`. `ValidatedInput` also gives you `has(string $field)`, useful for **partial updates**
 where you only validate and apply the fields that were actually sent.
 
 A pipe usually builds this via `ValidatedInputFactory` (which merges JSON body + route
@@ -151,6 +184,6 @@ escaping. See [Views: escaping output](./views#escaping-output).
 
 ## See also
 
-- [Core Concepts](./concepts) — where validation sits in the request flow.
-- [API Responses](./api-responses) — turning `errors()` into a `422` envelope.
-- [Database](./database) — the `exists` / `unique` rules query through `Db`.
+- [Core Concepts](./concepts): where validation sits in the request flow.
+- [API Responses](./api-responses): turning `errors()` into a `422` envelope.
+- [Database](./database): the `exists` / `unique` rules query through `Db`.

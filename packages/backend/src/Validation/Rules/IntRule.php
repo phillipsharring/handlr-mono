@@ -17,6 +17,11 @@ namespace Handlr\Validation\Rules;
  */
 class IntRule extends BaseRule
 {
+    public function sanitizer(): ?string
+    {
+        return 'int';
+    }
+
     public function validate($value, array $ruleArgs = [], array $data = []): bool
     {
         $isValid = true;

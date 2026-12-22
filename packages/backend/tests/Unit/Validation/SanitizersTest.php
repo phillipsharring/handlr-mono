@@ -2,14 +2,12 @@
 
 declare(strict_types=1);
 
-use Handlr\Validation\Sanitizers\SanitizerFactory;
 use Handlr\Validation\Sanitizers\StringSanitizer;
 use Handlr\Validation\Sanitizers\IntSanitizer;
 use Handlr\Validation\Sanitizers\FloatSanitizer;
 use Handlr\Validation\Sanitizers\BoolSanitizer;
 use Handlr\Validation\Sanitizers\EmailSanitizer;
 use Handlr\Validation\Sanitizers\UrlSanitizer;
-use Handlr\Validation\ValidationException;
 
 // --- StringSanitizer -----------------------------------------------------
 
@@ -60,16 +58,4 @@ it('email: trims but does not change case', function () {
 
 it('url: removes illegal characters', function () {
     expect((new UrlSanitizer())->sanitize('https://a.com/x y'))->toBe('https://a.com/xy');
-});
-
-// --- SanitizerFactory ----------------------------------------------------
-
-it('factory: resolves known sanitizers by type name', function () {
-    expect((new SanitizerFactory())->create('string'))->toBeInstanceOf(StringSanitizer::class);
-    expect((new SanitizerFactory())->create('int'))->toBeInstanceOf(IntSanitizer::class);
-});
-
-it('factory: throws for an unknown sanitizer type', function () {
-    expect(fn () => (new SanitizerFactory())->create('nope'))
-        ->toThrow(ValidationException::class);
 });

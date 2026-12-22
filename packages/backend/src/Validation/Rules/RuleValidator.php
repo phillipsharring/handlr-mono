@@ -8,7 +8,8 @@ namespace Handlr\Validation\Rules;
  * Interface for validation rules.
  *
  * Each rule validates a specific constraint (e.g., required, email, min length).
- * Rules are instantiated by RuleValidatorFactory based on the rule name.
+ * The Validator finds a rule's class from its name through NamespaceResolver
+ * (`not_disposable` → `NotDisposableRule`) and builds it with the container.
  */
 interface RuleValidator
 {
@@ -27,6 +28,13 @@ interface RuleValidator
      * Set the field name being validated (for error messages).
      */
     public function setField(string $field): self;
+
+    /**
+     * The sanitizer to run on a value that passed, by name (`'string'` →
+     * `StringSanitizer`), or null to leave the value as it is. A rule with no
+     * sanitizer never undoes what an earlier rule's sanitizer did.
+     */
+    public function sanitizer(): ?string;
 
     /**
      * Get the error message for this rule.

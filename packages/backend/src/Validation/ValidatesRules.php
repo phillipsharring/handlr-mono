@@ -65,32 +65,39 @@ namespace Handlr\Validation;
  */
 trait ValidatesRules
 {
-    /** Return the Validator instance (typically injected via constructor) */
+    /** The last runValidation()'s result; null until it has run. */
+    private ?ValidationResult $validationResult = null;
+
     abstract protected function getValidator(): Validator;
 
-    /** Return the raw request body data */
     abstract protected function getBody(): array;
 
-    /**
-     * Check whether a field was present in the raw request body.
-     *
-     * Useful for partial updates — handlers can skip fields that weren't sent.
-     */
     public function has(string $field): bool
     {
         return array_key_exists($field, $this->getBody());
     }
 
     /**
-     * Run validation and return errors.
+     * Validate the body against `$rules`; returns the errors, empty when
+     * everything passed. The result is kept for validationResult().
      *
-     * @param array $rules Validation rules keyed by field name
-     * @return array Errors array (empty if valid)
+     * @return array<string, string> field => message
      */
     public function runValidation(array $rules): array
     {
-        $validator = $this->getValidator();
-        $validator->validate($this->getBody(), $rules);
-        return $validator->errors();
+        $this->validationResult = $this->getValidator()->validate($this->getBody(), $rules);
+
+        return $this->validationResult->errors();
+    }
+
+    /**
+     * What the last runValidation() found. Throws before validation has run:
+     * there are no cleaned values to read yet.
+     */
+    protected function validationResult(): ValidationResult
+    {
+        return $this->validationResult ?? throw new \LogicException(
+            static::class . ': read the validation result after runValidation(), not before.'
+        );
     }
 }

@@ -60,6 +60,7 @@ final class ChecklistsServiceProvider extends ServiceProvider
 | `migrationPaths(): array` | CLI + boot | dirs of migration files |
 | `seedPaths(): array` | CLI | seeder locations |
 | `configDefaults(): array` | at boot | defaults that fill gaps (app config wins) |
+| `namespaces(): array` | before `register()` | where to find your validation rules and sanitizers |
 
 > [!IMPORTANT] Why `register()` and `boot()` are separate
 > `register()` runs for **every** provider before any `boot()`. So a provider can
@@ -73,6 +74,31 @@ once (in `app/routes.php`) as named [junctions](./routing#junctions); a provider
 its routes into one with `intoJunction()`, inheriting the prefix and pipe stack
 without redeclaring CORS, session, CSRF and login. This is the seam that lets a provider ship
 routes it couldn't otherwise wire.
+
+## Your own rules and sanitizers
+
+The validator finds a rule from its name: `email` is `EmailRule`, `not_disposable` is
+`NotDisposableRule`. It looks in the framework's namespace and in every namespace a
+provider declares:
+
+```php
+public function namespaces(): array
+{
+    return [
+        'rules' => ['Handlr\Module\Auth\Validation\Rules\'],
+        'sanitizers' => ['Handlr\Module\Auth\Validation\Sanitizers\'],
+    ];
+}
+```
+
+Only namespaces: Composer's autoloader already knows where their files are. The kinds
+are `rules` and `sanitizers`; any other key is an error. Your app's own rules come in the
+same way, from the app's provider (`'rules' => ['App\Validation\Rules\']`); nothing
+searches `App\` by default.
+
+A name found in two namespaces is an error, the framework's included. You add rules; you
+never replace one. If a built-in rule doesn't do what you need, write one with another
+name (`strict_email`), or improve the built-in one upstream.
 
 ## Load order
 

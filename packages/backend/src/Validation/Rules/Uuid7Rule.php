@@ -13,6 +13,11 @@ namespace Handlr\Validation\Rules;
  */
 class Uuid7Rule extends BaseRule
 {
+    public function sanitizer(): ?string
+    {
+        return 'string';
+    }
+
     // Canonical hyphenated UUIDv7 + correct variant.
     private const REGEX = '/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i';
 

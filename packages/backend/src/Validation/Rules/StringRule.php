@@ -15,6 +15,11 @@ namespace Handlr\Validation\Rules;
  */
 class StringRule extends BaseRule
 {
+    public function sanitizer(): ?string
+    {
+        return 'string';
+    }
+
     public function validate($value, array $ruleArgs = [], array $data = []): bool
     {
         $isValid = true;

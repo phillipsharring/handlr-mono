@@ -11,6 +11,11 @@ namespace Handlr\Validation\Rules;
  */
 class UrlRule extends BaseRule
 {
+    public function sanitizer(): ?string
+    {
+        return 'url';
+    }
+
     public function validate($value, array $ruleArgs = [], array $data = []): bool
     {
         if (!filter_var($value, FILTER_VALIDATE_URL)) {

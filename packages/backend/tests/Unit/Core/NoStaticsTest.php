@@ -12,14 +12,14 @@ use Handlr\Core\Request;
 use Handlr\Core\Response;
 use Handlr\Core\Routes\Router;
 use Handlr\Database\Db;
+use Handlr\Database\DbInterface;
 use Handlr\Permissions\PermissionService;
 use Handlr\Permissions\PermissionsProviderInterface;
 use Handlr\Permissions\Pipes\RequireAllPermissionsPipe;
 use Handlr\Permissions\Pipes\RequirePermissionPipe;
 use Handlr\Pipes\Pipe;
-use Handlr\Validation\Rules\ExistsRule;
-use Handlr\Validation\Rules\RuleValidatorFactory;
-use Handlr\Validation\Rules\UniqueRule;
+use Handlr\Core\NamespaceResolver;
+use Handlr\Validation\Validator;
 
 // What used to come from Kernel::getContainer() (static) now comes from the
 // container the app built: injected, or handed over by the Router per request.
@@ -91,23 +91,21 @@ it('leaves the routes.php instance alone and keeps a service passed to the const
 
 it('builds the database rules with the app container, so they get its Db', function () {
     $container = new Container();
-    $container->singleton(Db::class, new Db(new Config(new Dot([
+    $container->singleton(DbInterface::class, new Db(new Config(new Dot([
         'database' => ['dsn' => 'sqlite::memory:', 'user' => '', 'password' => ''],
     ]))));
-    $db = $container->get(Db::class);
+    $db = $container->get(DbInterface::class);
     $db->execute('CREATE TABLE users (email TEXT)');
     $db->execute("INSERT INTO users (email) VALUES ('taken@example.test')");
 
-    $factory = $container->get(RuleValidatorFactory::class);
-    $unique = $factory->create('unique', 'email');
-    $exists = $factory->create('exists', 'email');
+    $validator = new Validator(new NamespaceResolver(), $container);
+    $check = fn(string $rule, string $email) => $validator->validate(['email' => $email], ['email' => [$rule]])->isValid();
 
-    expect($unique)->toBeInstanceOf(UniqueRule::class);
-    expect($exists)->toBeInstanceOf(ExistsRule::class);
-    expect($unique->validate('new@example.test', ['users', 'email']))->toBeTrue();
-    expect($unique->validate('taken@example.test', ['users', 'email']))->toBeFalse();
-    expect($exists->validate('taken@example.test', ['users', 'email']))->toBeTrue();
-    expect($exists->validate('nobody@example.test', ['users', 'email']))->toBeFalse();
+    expect($check('unique|users,email', 'new@example.test'))->toBeTrue();
+    expect($check('unique|users,email', 'taken@example.test'))->toBeFalse();
+    expect($check('exists|users,email', 'taken@example.test'))->toBeTrue();
+    expect($check('exists|users,email', 'nobody@example.test'))->toBeFalse();
+    expect(fn() => $check('unique|users', 'x'))->toThrow(Handlr\Validation\Rules\RuleException::class);
 });
 
 it('loads config as an instance and binds it, with the old static Loader delegating', function () {

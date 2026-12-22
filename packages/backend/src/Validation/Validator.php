@@ -4,32 +4,37 @@ declare(strict_types=1);
 
 namespace Handlr\Validation;
 
+use Handlr\Core\Container\ContainerInterface;
+use Handlr\Core\NamespaceResolver;
 use Handlr\Validation\Rules\RuleValidator;
-use Handlr\Validation\Rules\RuleValidatorFactory;
-use Handlr\Validation\Sanitizers\SanitizerFactory;
+use Handlr\Validation\Sanitizers\Sanitizer;
 
 /**
  * Data validation and sanitization.
  *
- * Validates input data against rules and returns sanitized values.
- * Works with HandlerInput classes or standalone.
+ * Validates input data against rules and returns sanitized values. Keeps no
+ * state: each `validate()` returns its own ValidationResult, so one Validator
+ * can serve every input.
+ *
+ * A rule name is found through NamespaceResolver (`not_disposable` →
+ * `NotDisposableRule`, in the framework's namespace or one a service provider
+ * declared) and built by the container, so a rule can take services in its
+ * constructor.
  *
  * ## Basic usage
  *
  * ```php
- * $validator = new Validator($ruleFactory, $sanitizerFactory);
- *
- * $isValid = $validator->validate($data, [
+ * $result = $validator->validate($data, [
  *     'name' => ['required', 'string|min:2,max:100'],
  *     'email' => ['required', 'email'],
  *     'age' => ['int|min:0,max:120'],
  * ]);
  *
- * if ($isValid) {
- *     $sanitized = $validator->sanitized();  // All sanitized values
- *     $name = $validator->sanitized('name'); // Single value
+ * if ($result->isValid()) {
+ *     $sanitized = $result->sanitized();  // All sanitized values
+ *     $name = $result->sanitized('name'); // Single value
  * } else {
- *     $errors = $validator->errors();  // ['field' => 'error message', ...]
+ *     $errors = $result->errors();  // ['field' => 'error message', ...]
  * }
  * ```
  *
@@ -68,9 +73,9 @@ use Handlr\Validation\Sanitizers\SanitizerFactory;
  * 'in|active,pending,done'    // Must be one of these values
  * 'confirmed'                 // Must match {field}_confirmation
  *
- * // Database rules (require container/db)
- * 'exists|table:users,column:id'     // Must exist in database
- * 'unique|table:users,column:email'  // Must not exist in database
+ * // Database rules
+ * 'exists|users,id'           // Must exist in database
+ * 'unique|users,email'        // Must not exist in database
  * ```
  *
  * ## Nullable fields with defaults
@@ -85,32 +90,8 @@ use Handlr\Validation\Sanitizers\SanitizerFactory;
  *
  * ## In HandlerInput classes
  *
- * ```php
- * class CreateUserInput implements HandlerInput
- * {
- *     public string $name;
- *     public string $email;
- *     public int $age;
- *
- *     public function __construct(array $body = [], ?Validator $validator = null)
- *     {
- *         $validator?->validate($body, [
- *             'name' => ['required', 'string|min:2,max:100'],
- *             'email' => ['required', 'email'],
- *             'age' => ['required', 'int|min:0,max:120'],
- *         ]);
- *
- *         if ($validator && !$validator->isValid()) {
- *             throw new ValidationException(json_encode($validator->errors()));
- *         }
- *
- *         // Use sanitized values
- *         $this->name = $validator?->sanitized('name') ?? $body['name'];
- *         $this->email = $validator?->sanitized('email') ?? $body['email'];
- *         $this->age = $validator?->sanitized('age') ?? $body['age'];
- *     }
- * }
- * ```
+ * Extend ValidatedInput and call `runValidation($rules)` from a validate method;
+ * read the cleaned values with `$this->sanitized('field')`.
  *
  * ## Available rules
  *
@@ -131,101 +112,43 @@ use Handlr\Validation\Sanitizers\SanitizerFactory;
  * | `in` | Must be in list | `'in\|a,b,c'` |
  * | `min` | Minimum numeric value | `'min\|5'` |
  * | `confirmed` | Must match `{field}_confirmation` | `'confirmed'` |
- * | `exists` | Must exist in DB | `'exists\|table:users,column:id'` |
- * | `unique` | Must not exist in DB | `'unique\|table:users,column:email'` |
+ * | `exists` | Must exist in DB | `'exists\|users,id'` |
+ * | `unique` | Must not exist in DB | `'unique\|users,email'` |
  */
 class Validator
 {
     public function __construct(
-        private readonly RuleValidatorFactory $ruleValidatorFactory,
-        private readonly SanitizerFactory $sanitizerFactory,
+        private readonly NamespaceResolver $resolver,
+        private readonly ContainerInterface $container,
     ) {}
-
-    /** Rules that don't have corresponding sanitizers */
-    private const RULES_WITHOUT_SANITIZATION = [
-        'required',
-        'confirmed',
-        'date',
-        'array',
-        'in',
-        'json',
-    ];
-
-    /** Map rule names to sanitizer names when they differ */
-    private const SANITIZER_SUBSTITUTIONS = [
-        'uuid'  => 'string',
-        'uuid7' => 'string',
-    ];
 
     /** Types that support default value casting */
     private const VALID_DEFAULT_TYPES = ['int', 'string', 'bool', 'float', 'array'];
-
-    private array $errors = [];
-    private array $sanitized = [];
-
-    /**
-     * Get validation errors.
-     *
-     * @return array<string, string> Field => error message
-     */
-    public function errors(): array
-    {
-        return $this->errors;
-    }
-
-    /**
-     * Get sanitized values.
-     *
-     * ```php
-     * $all = $validator->sanitized();        // All values
-     * $name = $validator->sanitized('name'); // Single value
-     * ```
-     *
-     * @param string|null $key Specific field, or null for all
-     *
-     * @return mixed Sanitized value(s)
-     */
-    public function sanitized(?string $key = null): mixed
-    {
-        if ($key === null) {
-            return $this->sanitized;
-        }
-
-        return $this->sanitized[$key] ?? null;
-    }
-
-    /**
-     * Check if validation passed.
-     *
-     * @return bool True if no errors
-     */
-    public function isValid(): bool
-    {
-        return empty($this->errors);
-    }
 
     /**
      * Validate data against rules.
      *
      * @param array $data  Input data to validate
      * @param array $rules Validation rules per field
-     *
-     * @return bool True if all rules pass
      */
-    public function validate(array $data, array $rules): bool
+    public function validate(array $data, array $rules): ValidationResult
     {
+        $errors = [];
+        $sanitized = [];
+
         foreach ($rules as $field => $ruleSet) {
             $value = $data[$field] ?? null;
-            $this->validateRule($data, $field, $ruleSet, $value);
+            $this->validateField($data, $field, $ruleSet, $value, $errors, $sanitized);
         }
 
-        return $this->isValid();
+        return new ValidationResult($errors, $sanitized);
     }
 
     /**
-     * Validate a single field against its rule set.
+     * Validate one field against its rule set, adding to the call's errors and
+     * sanitized values.
      */
-    private function validateRule(array $data, string $field, array $ruleSet, $value): void
+    private function validateField(array $data, string $field, array $ruleSet, $value, array &$errors, array &$sanitized): void
     {
         $isNullable = in_array('nullable', $ruleSet, true);
 
@@ -233,7 +156,7 @@ class Validator
             $default = $this->getDefaultValue($field, $ruleSet);
 
             if (empty($value) && $value !== '0' && $value !== 0) {
-                $this->sanitized[$field] = $default ? $this->castDefaultValue($default, $ruleSet) : null;
+                $sanitized[$field] = $default ? $this->castDefaultValue($default, $ruleSet) : null;
                 return;
             }
         }
@@ -245,21 +168,47 @@ class Validator
 
             [$ruleName, $ruleArgs] = $this->parseRuleString($rule);
 
-            $ruleValidator = $this->ruleValidatorFactory->create($ruleName, $field);
+            $ruleValidator = $this->rule($ruleName, $field);
             if (!$ruleValidator->validate($value, $ruleArgs, $data)) {
-                $this->addRuleErrors($ruleValidator);
+                $errors[$ruleValidator->field] = $ruleValidator->getErrorMessage();
+                foreach ($ruleValidator->getOtherFieldErrors() as $otherField => $otherError) {
+                    $errors[$otherField] = $otherError;
+                }
                 return;
             }
 
-            if (in_array($ruleName, self::RULES_WITHOUT_SANITIZATION, true)) {
-                $this->sanitized[$field] = $value;
+            $sanitizerName = $ruleValidator->sanitizer();
+            if ($sanitizerName === null) {
+                // Nothing to clean: keep what an earlier rule's sanitizer made.
+                if (!array_key_exists($field, $sanitized)) {
+                    $sanitized[$field] = $value;
+                }
                 continue;
             }
 
-            $sanitizerName = self::SANITIZER_SUBSTITUTIONS[$ruleName] ?? $ruleName;
-            $valueSanitizer = $this->sanitizerFactory->create($sanitizerName);
-            $this->sanitized[$field] = $valueSanitizer->sanitize($value, $ruleArgs);
+            $sanitized[$field] = $this->sanitizer($sanitizerName)->sanitize($value, $ruleArgs);
         }
+    }
+
+    private function rule(string $name, string $field): RuleValidator
+    {
+        $rule = $this->container->get($this->resolver->resolve('rules', $name));
+        if (!$rule instanceof RuleValidator) {
+            throw new ValidationException($rule::class . ' must implement ' . RuleValidator::class . '.');
+        }
+        $rule->setField($field);
+
+        return $rule;
+    }
+
+    private function sanitizer(string $name): Sanitizer
+    {
+        $sanitizer = $this->container->get($this->resolver->resolve('sanitizers', $name));
+        if (!$sanitizer instanceof Sanitizer) {
+            throw new ValidationException($sanitizer::class . ' must implement ' . Sanitizer::class . '.');
+        }
+
+        return $sanitizer;
     }
 
     /**
@@ -339,16 +288,5 @@ class Validator
         }
 
         return [$ruleName, $ruleArgs];
-    }
-
-    /**
-     * Add errors from a rule validator to the error list.
-     */
-    private function addRuleErrors(RuleValidator $ruleValidator): void
-    {
-        $this->errors[$ruleValidator->field] = $ruleValidator->getErrorMessage();
-        foreach ($ruleValidator->getOtherFieldErrors() as $oField => $oError) {
-            $this->errors[$oField] = $oError;
-        }
     }
 }

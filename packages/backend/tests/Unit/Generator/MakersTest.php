@@ -140,8 +140,8 @@ it('scaffolds an input that extends ValidatedInput and runs', function () {
     unlink($tmp);
 
     $validator = new Handlr\Validation\Validator(
-        new Handlr\Validation\Rules\RuleValidatorFactory(),
-        new Handlr\Validation\Sanitizers\SanitizerFactory(),
+        new Handlr\Core\NamespaceResolver(),
+        new Handlr\Core\Container\Container(),
     );
     $generated = new App\Gadgets\ListGadgets\ListGadgetsInput([], $validator);
 
