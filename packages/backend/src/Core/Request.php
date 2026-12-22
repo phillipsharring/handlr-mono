@@ -4,11 +4,6 @@ declare(strict_types=1);
 
 namespace Handlr\Core;
 
-use Exception;
-use Handlr\Handlers\HandlerInput;
-use Handlr\Validation\Rules\RuleValidatorFactory;
-use Handlr\Validation\Sanitizers\SanitizerFactory;
-use Handlr\Validation\Validator;
 use JsonException;
 
 /**
