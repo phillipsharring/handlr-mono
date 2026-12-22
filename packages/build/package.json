@@ -1,6 +1,6 @@
 {
     "name": "@phillipsharring/handlr-build",
-    "version": "0.24.0",
+    "version": "0.25.0",
     "description": "Build mechanics for Handlr sites: HTML compiler, page baker, Vite dev plugin",
     "homepage": "https://github.com/phillipsharring/handlr-mono/tree/main/packages/build",
     "repository": {
