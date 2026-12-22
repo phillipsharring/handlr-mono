@@ -4,7 +4,14 @@
 target). It co-versions in lockstep with the framework; this file records changes to the
 **skeleton itself**. Full commit-level detail is in git history.
 
-## 0.25.1 (unreleased)
+## 0.25.2 (unreleased)
+
+- **`phpunit.xml` runs `tests/Unit` too.** It listed only `tests/Feature`, so the tests
+  `make:handler` and `make:scaffold` write (to `tests/Unit/`) didn't run with
+  `composer run test`. An empty `tests/Unit/` ships with the skeleton, since Pest stops
+  on a suite folder that doesn't exist.
+
+## 0.25.1
 
 Sign-in comes from [handlr-module-auth](https://github.com/phillipsharring/handlr-module-auth)
 (ADR 0006, step 3). A new app gets the auth code by version, not by copy.

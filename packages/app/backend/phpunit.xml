@@ -6,6 +6,10 @@
          cacheDirectory=".phpunit.cache"
          colors="true">
     <testsuites>
+        <!-- make:handler and make:scaffold write their tests to tests/Unit. -->
+        <testsuite name="Unit">
+            <directory>tests/Unit</directory>
+        </testsuite>
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
         </testsuite>
